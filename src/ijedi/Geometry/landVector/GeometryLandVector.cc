@@ -213,14 +213,12 @@ GeometryLandVector::GeometryLandVector(const eckit::Configuration &config,
   }
     
   ownedCount_ = rank_points.size(); 
-  if (print_debug_info) {
-      std::vector<size_t> num_owned_vec(nproc);
-      comm_.allGather(ownedCount_, num_owned_vec.begin(), num_owned_vec.end());
-      auto min_no = *std::min_element(num_owned_vec.begin(), num_owned_vec.end());
-      auto max_no = *std::max_element(num_owned_vec.begin(), num_owned_vec.end());
-      oops::Log::debug() << "proc " << my_rank << " ownedCount_ " << ownedCount_ << " min/max ownedCount_ " 
-      	  << min_no << " / " << max_no << std::endl;  
-  }
+  std::vector<size_t> num_owned_vec(nproc);
+  comm_.allGather(ownedCount_, num_owned_vec.begin(), num_owned_vec.end());
+  auto min_no = *std::min_element(num_owned_vec.begin(), num_owned_vec.end());
+  auto max_no = *std::max_element(num_owned_vec.begin(), num_owned_vec.end());
+  oops::Log::debug() << "proc " << my_rank << " ownedCount_ " << ownedCount_ 
+	  << " min/max ownedCount_ "  << min_no << " / " << max_no << std::endl;  
 
   // 4. Build global spatial index to discover owners of missing boundary vertices
   std::unordered_map<uint64_t, size_t> globalCoordToIdx;
@@ -448,15 +446,13 @@ GeometryLandVector::GeometryLandVector(const eckit::Configuration &config,
     }
   }
   
-  if (print_debug_info) {
-      size_t nghost = std::accumulate(ghosts.begin(), ghosts.end(), 0);
-      std::vector<size_t> num_ghost_vec(nproc);
-      comm_.allGather(nghost, num_ghost_vec.begin(), num_ghost_vec.end());
-      auto min_ng = *std::min_element(num_ghost_vec.begin(), num_ghost_vec.end());
-      auto max_ng = *std::max_element(num_ghost_vec.begin(), num_ghost_vec.end());
-      oops::Log::debug() << "rank " << my_rank << "num ghost cells " << nghost << " min/max num ghosts "
-              << min_ng << " / " << max_ng << std::endl;  
-  }
+  size_t nghost = std::accumulate(ghosts.begin(), ghosts.end(), 0);
+  std::vector<size_t> num_ghost_vec(nproc);
+  comm_.allGather(nghost, num_ghost_vec.begin(), num_ghost_vec.end());
+  auto min_ng = *std::min_element(num_ghost_vec.begin(), num_ghost_vec.end());
+  auto max_ng = *std::max_element(num_ghost_vec.begin(), num_ghost_vec.end());
+  oops::Log::debug() << "rank " << my_rank << "num ghost cells " << nghost 
+	  << " min/max num ghosts " << min_ng << " / " << max_ng << std::endl;  
 
   // 9. Build quads across local and halo nodes using rotated seam transformations
   //    and great-circle edge length filtering
@@ -533,66 +529,8 @@ GeometryLandVector::GeometryLandVector(const eckit::Configuration &config,
     quadGidx[q] = quadOffset + q + 1;
   }  
 
-/*  compute_quad_nodes(
-      ownedCount_,
-      N,
-      lons, lats,
-      rank_tiles, rank_i, rank_j,
-      globalIdx,
-      quadNodes, quadGidx,
-      comm_);
-*/
-
-  // only print these if necessary-- later remove
-  if (print_debug_info) {
-      //Check for duplicate globalIdx in local rank tables
-      std::unordered_set<atlas::gidx_t> seen_gidx;
-      size_t local_duplicates = 0;
-      for (atlas::gidx_t gid : globalIdx) {
-        if (!seen_gidx.insert(gid).second) {
-          local_duplicates++;
-        }
-      }
-      
-      size_t total_duplicates = local_duplicates;
-      comm_.allReduceInPlace(total_duplicates, eckit::mpi::Operation::SUM);
-      oops::Log::info() << "Total duplicate node registrations across local vectors: " 
-                        << total_duplicates << std::endl;
-  
-      //Validate ghost remoteIdx against owner capacity
-      // Share each rank's owned node vector size across all ranks
-      std::vector<int> localOwnedCounts(nproc, 0);
-      int myOwned = static_cast<int>(ownedCount_);
-      comm_.allGather(myOwned, localOwnedCounts.begin(), localOwnedCounts.end());
-      
-      size_t out_of_bounds_remoteIdx = 0;
-      for (size_t k = 0; k < ghosts.size(); ++k) {
-        if (ghosts[k] == 1) {
-          int owner = partitions[k];
-          atlas::idx_t rem = remoteIdx[k];
-          // remoteIdx is 1-based, so it must be between 1 and localOwnedCounts[owner]
-          if (rem < 1 || rem > localOwnedCounts[owner]) {
-            out_of_bounds_remoteIdx++;
-          }
-        }
-      }
-      
-      size_t total_bad_remotes = out_of_bounds_remoteIdx;
-      comm_.allReduceInPlace(total_bad_remotes, eckit::mpi::Operation::SUM);
-      oops::Log::info() << "Total out-of-bounds ghost remoteIdx values: " 
-                      << total_bad_remotes << std::endl;
-  }
-
-  // check lengths are consistent
-  const size_t total_nodes = rank_points.size();
-  ASSERT(rank_lons.size()   == total_nodes);
-  ASSERT(rank_lats.size()   == total_nodes);
-  ASSERT(ghosts.size()      == total_nodes);
-  ASSERT(globalIdx.size()   == total_nodes);
-  ASSERT(remoteIdx.size()   == total_nodes);
-  ASSERT(partitions.size()  == total_nodes);
-  
   // Check for uninitialized / invalid values
+  const size_t total_nodes = rank_points.size();
   for (size_t k = 0; k < total_nodes; ++k) {
     ASSERT(globalIdx[k] > 0);
     ASSERT(partitions[k] >= 0 && partitions[k] < comm_.size());
@@ -761,7 +699,7 @@ GeometryLandVector::GeometryLandVector(const eckit::Configuration &config,
     comm_.barrier();
     oops::Log::info() << "GeometryLandVector gmsh saved " << std::endl;
     
-    //save to nc too
+    //save field height to nc too
     std::string grid_resol = config.getString("grid_resol", "C384.mx025");
     std::string ncFile = "landVector_" + grid_resol + "_gFields";
     eckit::LocalConfiguration conf;

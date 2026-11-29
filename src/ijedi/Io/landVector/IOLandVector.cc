@@ -72,66 +72,92 @@ void IOLandVector::read(atlas::FieldSet &x, const eckit::LocalConfiguration &fil
   util::Timer timer(classname(), "read");
   oops::Log::trace() << classname() << " read started" << std::endl;
 
-  // 1. Get your parallel FunctionSpace handle
-  //auto fs = atlas::functionspace::PointCloud(geom_.functionSpace()); //x.field(0).functionspace());
-  //auto fs = atlas::functionspace::NodeColumns(geom_.functionSpace());
+  // geom FunctionSpace handle
   auto fs = geom_.functionSpace();
+  const size_t numLocs = fs.size();
 
-  // 1. Get the global_index field from the Geometry's fieldSet or create/access it via FunctionSpace
-  atlas::Field globalIndexField = geom_.fields().field("global_index");
+  auto globalIdx = atlas::array::make_view<atlas::gidx_t, 1>(fs.global_index());
 
-  // 2. Make a view on the global_index field (type atlas::gidx_t)
-  auto localGidx = atlas::array::make_view<atlas::gidx_t, 1>(globalIndexField);
-
-  // 3. Populate the double __gidx field for gather
-  atlas::Field gidxField = fs.createField<double>(
-    atlas::option::name("__gidx") | atlas::option::levels(1));
-
-  auto gv = atlas::array::make_view<double, 2>(gidxField);
-  for (atlas::idx_t n = 0; n < fs.size(); ++n) {
-    gv(n, 0) = static_cast<double>(localGidx(n));
-  }
-
-  atlas::Field globalGidxField = fs.createField<double>(
-      atlas::option::name("__gidx") | atlas::option::levels(1)
-      | atlas::option::global());
-  fs.gather(gidxField, globalGidxField);  // collective
-
-  auto gIdx = atlas::array::make_view<double, 2>(globalGidxField);
-  const int nGlobal = static_cast<int>(globalGidxField.shape(0));
-
-  // 3. Allocate fieldsSerial using the serial function space factory
-  // This guarantees all ranks have perfectly matching metadata, ranks, and levels
+  // Allocate fieldsSerial with global option
   atlas::FieldSet fieldsSerial;
   for (const auto & field : x) {
-    // Pass the matching metadata/options from the target field
-    atlas::Field fSerial = fs.createField<double>(
-        atlas::option::name(field.name()) 
-	| atlas::option::levels(field.levels())   // field.shape(1))
-	| atlas::option::global());
+    atlas::Field fSerial = fs.createField<double>(atlas::option::name(field.name())
+        | atlas::option::levels(field.levels()) | atlas::option::global());
     fieldsSerial.add(fSerial);
   }
-
-  size_t layer_index = 0;
-
-  // 4. Loop through and read filenames on Rank 0
-  const auto & filenamesOpt = params_.filenames.value();
-  if (filenamesOpt != boost::none) {
-    for (const auto & filename : filenamesOpt.value()) {
-      if (geom_.getComm().rank() == 0) {
-        util::DateTime dummyTime; 
-        this->readVectorFields(params_.datapath.value() + "/" + filename, 
-                                   fieldsSerial, dummyTime, nGlobal, layer_index, fileionames, fileioscaling);
+  
+  size_t global_numLocs = 0; 
+  if (geom_.getComm().rank() == 0) {
+      global_numLocs = static_cast<size_t>(fieldsSerial[0].shape(0));  //fSerial.shape(0));
+  //geom_.getComm().broadcast(global_numLocs, 0);
+  
+    // read fields from file 
+    const std::string pathFile = params_.datapath.value() + "/" + params_.filename.value();
+    // open file to read fields from  
+    int fileId;
+    nc_rc(nc_open(pathFile.c_str(), NC_NOWRITE, &fileId), "nc_open " + pathFile);
+  
+    // land vector var examples:
+    //   temperature_2m(time, location) ;
+    //   soil_moisture_vol(time, soil_levels, location) ;
+    //   snow_level_ice(time, snow_levels, location) ;
+    //   interface_depth(time, snso_levels, location) ;
+    //   albedo_diffuse(time, radiation_bands, location) ;
+    //   time=1; (only) location is mandatory
+  
+    // Get location dimension ID and size
+    int dimidloc;
+    nc_rc(nc_inq_dimid(fileId, params_.locationName.value().c_str(),
+  			   &dimidloc), "nc_inq_dimid location");
+    size_t dimSize;
+    nc_rc(nc_inq_dimlen(fileId, dimidloc, &dimSize), "nc_inq_dimlen location");
+      
+    ASSERT(dimSize == global_numLocs);  
+    
+    // Read the fields from the file
+    for (auto & field : fieldsSerial) {  // x) {
+      // Get IO name for this field
+      std::string fieldName = field.name();
+      if (fileionames.has(fieldName)) 
+        fieldName = fileionames.getString(field.name());
+  
+      // Get the variable ID for this field
+      int varId;
+      nc_rc(nc_inq_varid(fileId, fieldName.c_str(), &varId), "nc_inq_varid " + fieldName);
+  
+      // Get number of dimensions + their IDs
+      int ndims;
+      int vardimids[NC_MAX_VAR_DIMS];
+      nc_rc(nc_inq_var(fileId, varId,
+                       nullptr,   // var name (unused)
+                       nullptr,   // type (unused)
+                       &ndims, vardimids,
+                       nullptr),  // attributes (unused)
+            "nc_inq_var");
+  
+      // nc var shape either [time=1, layer/band, locations] or [time=1, locations]
+      // field.shape(1) = layer/band size or 1
+      int numLayers = field.shape(1);
+      std::vector<double> values(global_numLocs * numLayers); 
+  
+      nc_rc(nc_get_var_double(fileId, varId, values.data()), "nc_get_var_double " + fieldName);
+      
+      // copy field data (rank 2)   //TODO: check if rank 1 ever used
+      auto fieldView = atlas::array::make_view<double, 2>(field);
+      for (size_t k = 0; k < numLayers; ++k) {
+        for (size_t i = 0; i < global_numLocs; ++i) {  //numLocs; ++i) { 
+  	// const size_t idx0 = static_cast<size_t>(globalIdx(i) - 1);
+          fieldView(i, k) = values[ k * global_numLocs + i];  //idx0];
+        }
       }
     }
-  } else {
-    ABORT("IOLandVector::read: 'filenames' parameter is missing.");
+    // Close file
+    nc_rc(nc_close(fileId), "nc_close");
+
   }
 
-  // 5. Scatter the data globally
-  // Since both function spaces share the exact same grid, this will now succeed seamlessly
-  //--fs.scatter(fieldsSerial, x);
-
+  // Scatter the data & then fill ghost nodes.
+  // Zero the distributed fields first. 
   for (auto & field : x) {
     auto v = atlas::array::make_view<double, 2>(field);
     v.assign(0.0);
@@ -142,161 +168,15 @@ void IOLandVector::read(atlas::FieldSet &x, const eckit::LocalConfiguration &fil
     fs.scatter(fieldsSerial[fi], field);
     ++fi;
   }
-
-  // Halo exchange to fill ghost nodes from their owning ranks
+    
+  // Halo exchange to fill ghost nodes 
   for (auto & field : x) {
     field.set_dirty();
     fs.haloExchange(field);
   }
-  
+
   oops::Log::trace() << classname() << " read done" << std::endl;
-}
-
-
-// -------------------------------------------------------------------------------------------------
-
-void IOLandVector::readVectorFields(const std::string pathFile,
-                                            atlas::FieldSet & fields,
-                                            const util::DateTime & time,
-                                            size_t num_points,
-                                            size_t layer_index,
-                                            const eckit::LocalConfiguration & ioNames,
-                                            const eckit::LocalConfiguration & ioScaling) const {
-  // NetCDF IDs
-  int fileId;
-
-  // Open a file to read fields from
-  // -------------------------------
-  oops::Log::trace() << "Reading file " << pathFile << std::endl;
-  nc_rc(nc_open(pathFile.c_str(), NC_NOWRITE, &fileId), "nc_open " + pathFile);
-
-  //int num_points = geom_.globalNodeCount();
-
-  // Get file number of dimensions + their IDs
-  // -----------------------------------------
-  int ndims;
-  // soil fields in form: soil_liquid_vol(time, soil_levels, location) ;
-  nc_rc(nc_inq_ndims(fileId, &ndims), "nc_inq_ndims");
-
-  std::vector<int> dimids(ndims);
-  nc_rc(nc_inq_dimids(fileId, &ndims, dimids.data(), 0), "nc_inq_dimids");
-
-  
-  // Ensure that the lat and lon dimensions are found and have the correct lengths
-  size_t dimSize;
-  size_t numLayers = 1;
-  bool hasLoc = false;
-  bool hasLayer = false;
-  bool hasTim = false;
-  int locId;
-  int layerId;
-  int timId;
-  for (int i = 0; i < ndims; ++i) {
-    // Get the name and size of the dimension
-    char dimName[NC_MAX_NAME + 1];
-    nc_rc(nc_inq_dim(fileId, dimids[i], dimName, &dimSize), "nc_inq_dim");
-
-    if (std::string(dimName) == params_.locationName.value().c_str()) {
-      hasLoc = true;
-      locId = dimids[i];
-      ASSERT(dimSize == num_points);
-    } else if (std::string(dimName) == params_.layerName.value().c_str()) {
-      hasLayer = true;
-      layerId = dimids[i];
-      ASSERT(dimSize > layer_index);  //TODO: Check if this is the correct assertion for layer_index
-    } else if (std::string(dimName) == params_.timeName.value().c_str()) {
-      hasTim = true;
-      timId = dimids[i];
-      //--static file has time=12 ASSERT(dimSize == 1); // Only one time step is expected for this read
-    }
-  }
-
-  // Ensure required dimensions were found
-  ASSERT(hasLoc);
-  //ASSERT(hasTim);
-  //ASSERT(hasLayer || layer_index == -1); // no layer dimension
-  
-  // Read the fields from the file
-  // -------------------------------
-  for (auto & field : fields) {
-    // Get IO name for this field
-    std::string fieldName = field.name();
-    if (ioNames.has(fieldName)) {
-      fieldName = ioNames.getString(field.name());
-    }
-
-    // Get the variable ID for this field
-    int varId;
-    int status = nc_inq_varid(fileId, fieldName.c_str(), &varId);
-    if (status == NC_ENOTVAR) {
-      // Variable is not in this file; skip it silently (or log an info message)
-      oops::Log::info() << "Field " << fieldName << " not found in this file, skipping..." << std::endl;
-      continue; 
-    } else {
-      // Check for any other unexpected NetCDF errors
-      nc_rc(status, "nc_inq_varid " + fieldName);
-    }
-    // nc_rc(nc_inq_varid(fileId, fieldName.c_str(), &varId), "nc_inq_varid " + fieldName);
-
-
-    // Get number of dimensions + their IDs
-    int vardimids[NC_MAX_VAR_DIMS];
-    nc_rc(nc_inq_var(fileId, varId,
-                     nullptr,   // var name (unused)
-                     nullptr,   // type (unused)
-                     &ndims,
-                     vardimids,
-                     nullptr),  // attributes (unused)
-          "nc_inq_var");
-
-    ASSERT(ndims == 1 || ndims == 2 || ndims == 3);
-
-     std::vector<double> values(field.size());
-    // Ensure that the dimensions are in the expected order
-    if ( ndims == 1 ) {
-      ASSERT(vardimids[0] == locId);
-      //size_t start[1] = {0};
-      //size_t count[1] = {num_points};
-      //nc_rc(nc_get_vara_double(fileId, varId, start, count, values.data()), "nc_get_var_double " + fieldName);
-    }
-    else if ( ndims == 2 ) {
-      ASSERT(vardimids[0] == timId && vardimids[1] == locId);
-      //size_t start[2] = {0, 0};
-      //size_t count[2] = {1, num_points};
-      //nc_rc(nc_get_vara_double(fileId, varId, start, count, values.data()), "nc_get_var_double " + fieldName);
-    } else if ( ndims == 3 ) {
-      ASSERT(vardimids[0] == timId && vardimids[1] == layerId && vardimids[2] == locId && hasLayer && layer_index >= 0);
-      //size_t start[3] = {0, 0, 0};  //layer_index, 0};
-      //size_t count[3] = {1, 1, num_points};
-      //nc_rc(nc_get_vara_double(fileId, varId, start, count, values.data()), "nc_get_var_double " + fieldName);
-    }
-
-    nc_rc(nc_get_var_double(fileId, varId, values.data()), "nc_get_var_double " + fieldName);
-    
-    // Create field and unpack data into it
-    if (field.rank() == 2) {
-      numLayers = field.shape(1);
-      // Standard multi-level or Rank-2 surface field [Points, layers]
-      auto fieldView = atlas::array::make_view<double, 2>(field);
-
-      for (size_t k = 0; k < numLayers; ++k) {
-          for (size_t i = 0; i < num_points; ++i) {
-            fieldView(i, k) = values[ k*num_points + i ];
-          }
-        }
-    } else if (field.rank() == 1) {
-      // Pure Rank-1 surface field [Points]
-      auto fieldView = atlas::array::make_view<double, 1>(field);
-      //ASSERT(numLayers == 1);
-      for (size_t j = 0; j < num_points; ++j) {
-          fieldView(j) = values[j];
-      }
-    } else {
-      ABORT("IOLandVector::readVectorFields - Unsupported field rank: " + std::to_string(field.rank()));
-    }
-  }
-  // Close file
-  nc_rc(nc_close(fileId), "nc_close");
+ 
 }
 
 void IOLandVector::write(const atlas::FieldSet & fieldsVector,

@@ -41,11 +41,13 @@ class IOLandVectorParameters : public IoParametersBase {
 
   oops::Parameter<std::string> mode{"mode", "read/write", "write", this};
 
+  // land vector really have one state file--read static/time invariant file only once
   // Filenames provided as a list for input
-  oops::OptionalParameter<std::vector<std::string>> filenames{"filenames",
-                                                              "names of the files to be read",
-                                                              this};
-  // Filename of output
+  // oops::OptionalParameter<std::vector<std::string>> filenames{"filenames",
+  //                                                            "names of the files to be read",
+  //                                                            this};
+  
+  // Filename of input/output
   oops::Parameter<std::string> filename{"filename", "filename", 
                                         "landVector_%Y%m%dT%H%M%S.nc4", this};
 

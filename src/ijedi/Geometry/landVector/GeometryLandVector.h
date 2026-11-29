@@ -115,6 +115,8 @@ class GeometryLandVector : public GeometryBase {
     int ownedMin_ = 0;
     int ownedMax_ = 0;
 
+    //atlas::util::IndexKDTree localCellCenterTree_;
+    //std::unique_ptr<atlas::util::IndexKDTree> localCellCenterTree_;
 };
 
 }  // namespace ijedi
