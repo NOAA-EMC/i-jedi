@@ -208,19 +208,6 @@ void IOLandVector::write(const atlas::FieldSet & fieldsVector,
 
   size_t global_numLocs = static_cast<size_t>(fieldsSerial[0].shape(0));
 
-  // Resolve the valid time dynamically: TODO: fix this
-  util::DateTime validTime;
-  if (fieldsVector.metadata().has("date time")) {
-    validTime = util::DateTime(fieldsVector.metadata().get<std::string>("date time"));
-  } else if (fieldsVector.metadata().has("timestamp")) {
-    validTime = util::DateTime(fieldsVector.metadata().get<std::string>("timestamp"));
-  } else if (params_.dateTime.value() != boost::none) {
-    validTime = util::DateTime(params_.dateTime.value().value());
-  } else {
-    oops::Log::warning() << "Using default DateTime placeholder for file writing." << std::endl;
-    validTime = util::DateTime("2026-07-01T12:00:00Z");
-  }
-
   // Write to disk exclusively on rank 0
   if (geom_.getComm().rank() == 0) {
     this->writeVectorFields(fieldsSerial, global_numLocs, fileionames, fileioscaling);  //, fullconfig);
