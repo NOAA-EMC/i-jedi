@@ -217,10 +217,9 @@ void IOLandVector::write(const atlas::FieldSet & fieldsVector,
 }
 
 void IOLandVector::writeVectorFields(const atlas::FieldSet & fields,
-                                             //const util::DateTime & time,
-                                             size_t num_locations,
-                                             const eckit::LocalConfiguration & ioNames,
-                                             const eckit::LocalConfiguration & ioScaling) const
+                                     size_t num_locations,
+                                     const eckit::LocalConfiguration & ioNames,
+                                     const eckit::LocalConfiguration & ioScaling) const
 { 
 	
   // land vector file has dimensions:
@@ -244,7 +243,7 @@ void IOLandVector::writeVectorFields(const atlas::FieldSet & fields,
   std::map<std::string, int> fieldIvs;
 
   // num layers to write out (if different from the id dims)
-  num_layers = params_.num_layers.value(); 
+  int num_layers = params_.num_layers.value(); 
   std::string pathFile = params_.datapath.value() + "/" + params_.filename.value();
 
   bool update_existing_file = params_.update_existing_file.value();
@@ -293,11 +292,11 @@ void IOLandVector::writeVectorFields(const atlas::FieldSet & fields,
       const util::Duration duration = time - epoch;
       int seconds_since_epoch = duration.toSeconds();
 
-	  nc_rc(nc_def_dim(fileId, params_.timeName.value().c_str(), nTim, &timId), "nc_def_dim (time)");
-	  nc_rc(nc_def_dim(fileId, params_.locationName.value().c_str(), num_locations, &locId), "nc_def_dim (location)");
-	  nc_rc(nc_def_dim(fileId, "soil_levels", soil_levels, &soilId), "nc_def_dim (soil_levels)");
-	  nc_rc(nc_def_dim(fileId, "snow_levels", snow_levels, &snowId), "nc_def_dim (snow_levels)");
-	  nc_rc(nc_def_dim(fileId, "snso_levels", snso_levels, &snsoId), "nc_def_dim (snso_levels)");
+      nc_rc(nc_def_dim(fileId, params_.timeName.value().c_str(), nTim, &timId), "nc_def_dim (time)");
+      nc_rc(nc_def_dim(fileId, params_.locationName.value().c_str(), num_locations, &locId), "nc_def_dim (location)");
+      nc_rc(nc_def_dim(fileId, "soil_levels", soil_levels, &soilId), "nc_def_dim (soil_levels)");
+      nc_rc(nc_def_dim(fileId, "snow_levels", snow_levels, &snowId), "nc_def_dim (snow_levels)");
+      nc_rc(nc_def_dim(fileId, "snso_levels", snso_levels, &snsoId), "nc_def_dim (snso_levels)");
       nc_rc(nc_def_dim(fileId, "radiation_bands", radiation_bands, &radbandId), "nc_def_dim (radiation_bands)");
 	
       // Write the dimension variables: only time for now
@@ -305,8 +304,8 @@ void IOLandVector::writeVectorFields(const atlas::FieldSet & fields,
             "nc_def_var (tim)");
       nc_rc(nc_put_att_text(fileId, fIv, "long name", strlen("time"), "time"),
             "nc_put_att_text (long name time)");
-      nc_rc(nc_put_att_text(fileId, fIv, "units", strlen("seconds since 1970-01-01 00:00:00"), "seconds since 1970-01-01 00:00:00"),
-            "nc_put_att_text (units time)");
+      nc_rc(nc_put_att_text(fileId, fIv, "units", strlen("seconds since 1970-01-01 00:00:00"), 
+			      "seconds since 1970-01-01 00:00:00"), "nc_put_att_text (units time)");
       fieldIvs[params_.timeName.value()] = fIv;
 
       // Define some categories of dimension IDs for fields
@@ -328,19 +327,20 @@ void IOLandVector::writeVectorFields(const atlas::FieldSet & fields,
 
         std::vector<int> fieldDims; // = {timId, locId};  // only one layer written out
         // Create field and unpack data into it
-	    //else if (field.rank() == 2) {   // TODO: check this
-		if (field.shape(1) == 1) {
+	//else if (field.rank() == 2) {   // TODO: check this
+	if (field.shape(1) == 1) {
           fieldDims = {timId, locId};
         } else if (field.shape(1) == 2) {
           fieldDims = {timId, radbandId, locId};
-	    } else if (field.shape(1) == 3) {
-	       fieldDims = {timId, snowId, locId};
-		} else if (field.shape(1) == 4) {
-	       fieldDims = {timId, soilId, locId};
-		} else if (field.shape(1) == 7) {
-	       fieldDims = {timId, snsoId, locId};
+        } else if (field.shape(1) == 3) {
+	  fieldDims = {timId, snowId, locId};
+	} else if (field.shape(1) == 4) {
+	  fieldDims = {timId, soilId, locId};
+	} else if (field.shape(1) == 7) {
+	  fieldDims = {timId, snsoId, locId};
         } else {
-            ABORT("IOLandVector::writeVectorField - " + fieldName + " with unsupported dimension size: " + std::to_string(field.shape(1));
+          ABORT("IOLandVector::writeVectorField - " + fieldName + " with unsupported dimension size: "
+			    + std::to_string(field.shape(1)));
         }
 
         // Define the field in the file
@@ -388,10 +388,8 @@ void IOLandVector::writeVectorFields(const atlas::FieldSet & fields,
         values[ k*num_locations + i ] = fieldView(i, k);
       }
     }
-    nc_rc(nc_put_var_double(fileId, fieldIvs[field.name()], values.data()), "nc_put_var_double " + field.name());
-
     // Write the field to the file
-    //nc_rc(nc_put_var_double(fileId, fieldIvs[field.name()], values.data()), "nc_put_var_double " + field.name());
+    nc_rc(nc_put_var_double(fileId, fieldIvs[field.name()], values.data()), "nc_put_var_double " + field.name());
   }
 
   // Close netCDF file
