@@ -15,6 +15,8 @@
 
 #include "oops/util/Logger.h"
 
+#include "ijedi/Io/utils/GridIndex.h"
+
 namespace ijedi {
 
 namespace {
@@ -114,8 +116,8 @@ void updateNetcdf(const std::string & filepath,
   const bool isRoot = (comm.rank() == 0);
   const atlas::FunctionSpace fs = x.field(0).functionspace();
 
-  // Global index of every gathered node
-  const auto localGidx = atlas::array::make_view<atlas::gidx_t, 1>(fs.global_index());
+  // Position on the file grid of every gathered node
+  const auto localGidx = atlas::array::make_view<atlas::gidx_t, 1>(gridIndex(fs));
   atlas::Field gidxField = fs.createField<double>(
       atlas::option::name("__gidx") | atlas::option::levels(1));
   {

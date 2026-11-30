@@ -64,6 +64,8 @@ list(APPEND ijedi_src_files
   Io/mom6/WriteMOM6Netcdf.h
   Io/unstructured/IoUnstructured.cc
   Io/unstructured/IoUnstructured.h
+  Io/utils/GridIndex.cc
+  Io/utils/GridIndex.h
   Io/utils/UpdateNetcdf.cc
   Io/utils/UpdateNetcdf.h
 

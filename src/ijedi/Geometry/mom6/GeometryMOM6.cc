@@ -41,6 +41,7 @@
 
 #include "ijedi/Geometry/mom6/GeometryMOM6.h"
 #include "ijedi/Geometry/mom6/GeometryMOM6Utils.h"
+#include "ijedi/Io/utils/GridIndex.h"
 
 // ---------------------------------------------------------------------------
 namespace ijedi
@@ -113,6 +114,12 @@ void GeometryMOM6::buildMom6FunctionSpace(const eckit::mpi::Comm & comm,
 //      other JEDI ranks.
 //   4. jediPoints_ records (iG, jG) for each node (owned first, then ghost).
 //   5. Atlas MeshBuilder → NodeColumns.
+//
+// Node numbering: the atlas global index of an active point is its 1-based
+// position in the row-major active list (contiguous 1..nActiveGlobal, as
+// required by NodeColumns::gather since atlas 0.46).  Its position on the full
+// MOM6 grid (jG * niEff_ + iG + 1) is stored in the gridIndexFieldName node
+// field, which the MOM6/CICE i/o gathers to place values on the file grid.
 //
 // Periodicity: i wraps (east-west); j is clamped (no tripolar fold).
 void GeometryMOM6::buildJediFunctionSpace(const eckit::mpi::Comm & comm,
@@ -218,6 +225,8 @@ void GeometryMOM6::buildJediFunctionSpace(const eckit::mpi::Comm & comm,
   for (int k = 0; k < nActiveGlobal_; ++k)
     activeIdx[active[k].jG * niEff_ + active[k].iG] = k;
   auto isActive = [&](int flat) { return activeIdx[flat] >= 0; };
+  // Atlas global index of an active point (flat = jG * niEff_ + iG)
+  auto nodeGidx = [&](int flat) { return static_cast<gidx_t>(activeIdx[flat] + 1); };
 
   // --- Step 3: identify ghost nodes ---
   // Collect owned points, then scan their neighbours for cross-rank
@@ -307,11 +316,10 @@ void GeometryMOM6::buildJediFunctionSpace(const eckit::mpi::Comm & comm,
     if (!isActive(jG1 * niEff_ + iG1)) continue;
     if (!isActive(jG1 * niEff_ + iG )) continue;
     // SW, SE, NE, NW corners — global node indices (1-based)
-    quadNodes.push_back({
-        static_cast<atlas::gidx_t>(jG  * niEff_ + iG  + 1),
-        static_cast<atlas::gidx_t>(jG  * niEff_ + iG1 + 1),
-        static_cast<atlas::gidx_t>(jG1 * niEff_ + iG1 + 1),
-        static_cast<atlas::gidx_t>(jG1 * niEff_ + iG  + 1)});
+    quadNodes.push_back({nodeGidx(jG  * niEff_ + iG),
+                         nodeGidx(jG  * niEff_ + iG1),
+                         nodeGidx(jG1 * niEff_ + iG1),
+                         nodeGidx(jG1 * niEff_ + iG)});
     quadGidx.push_back(0);   // placeholder; filled after allGather below
   }
   // --- Step 4.6: fold quads along the tripolar northern seam ---
@@ -335,11 +343,10 @@ void GeometryMOM6::buildJediFunctionSpace(const eckit::mpi::Comm & comm,
       if (!isActive(jG * niEff_ + iG1))    continue;
       if (!isActive(jG * niEff_ + foldNE)) continue;
       if (!isActive(jG * niEff_ + foldNW)) continue;
-      quadNodes.push_back({
-          static_cast<atlas::gidx_t>(jG * niEff_ + iG     + 1),
-          static_cast<atlas::gidx_t>(jG * niEff_ + iG1    + 1),
-          static_cast<atlas::gidx_t>(jG * niEff_ + foldNE + 1),
-          static_cast<atlas::gidx_t>(jG * niEff_ + foldNW + 1)});
+      quadNodes.push_back({nodeGidx(jG * niEff_ + iG),
+                           nodeGidx(jG * niEff_ + iG1),
+                           nodeGidx(jG * niEff_ + foldNE),
+                           nodeGidx(jG * niEff_ + foldNW)});
       quadGidx.push_back(0);  // filled by allGather offset below
     }
   }
@@ -365,7 +372,7 @@ void GeometryMOM6::buildJediFunctionSpace(const eckit::mpi::Comm & comm,
     const int jG = jediPoints_[n].second;
     lons[n]      = lonGlobal[jG * niEff_ + iG];
     lats[n]      = latGlobal[jG * niEff_ + iG];
-    globalIdx[n] = static_cast<gidx_t>(jG * niEff_ + iG + 1);  // 1-based
+    globalIdx[n] = nodeGidx(jG * niEff_ + iG);                 // 1-based
     remoteIdx[n] = static_cast<idx_t>(n + 1);                   // 1-based local
   }
   for (int g = 0; g < nGhost; ++g) {
@@ -375,7 +382,7 @@ void GeometryMOM6::buildJediFunctionSpace(const eckit::mpi::Comm & comm,
     const int jG = jediPoints_[n].second;
     lons[n]      = lonGlobal[jG * niEff_ + iG];
     lats[n]      = latGlobal[jG * niEff_ + iG];
-    globalIdx[n] = static_cast<gidx_t>(jG * niEff_ + iG + 1);  // 1-based
+    globalIdx[n] = static_cast<gidx_t>(gk + 1);                // 1-based
     remoteIdx[n] = static_cast<idx_t>(ownerLocalIdx[gk] + 1);  // 1-based on owner
     ghosts[n]     = 1;
     partitions[n] = partOf[gk];
@@ -391,7 +398,31 @@ void GeometryMOM6::buildJediFunctionSpace(const eckit::mpi::Comm & comm,
       /*tri_boundary_nodes=*/{}, /*tri_global_indices=*/{},
       quadNodes, quadGidx,
       meshConf);
+  // MeshBuilder fills the ghost field but not the GHOST topology flag, which
+  // NodeColumns::gather uses to skip non-owned nodes (atlas 0.46 no longer
+  // removes the duplicate global indices this would otherwise produce).
+  {
+    atlas::mesh::Nodes & nodes = mesh.nodes();
+    auto flags = atlas::array::make_view<int, 1>(nodes.flags());
+    for (int n = ownedCount_; n < nTotal; ++n)
+      atlas::mesh::Nodes::Topology::set(flags(n), atlas::mesh::Nodes::Topology::GHOST);
+  }
   atlas::mesh::actions::build_halo(mesh, 1);
+
+  // Position of every node (owned, ghost and halo) on the full MOM6 grid,
+  // from its global index (1-based position in the active list).
+  {
+    atlas::mesh::Nodes & nodes = mesh.nodes();
+    const auto gidxView = atlas::array::make_view<gidx_t, 1>(nodes.global_index());
+    atlas::Field gridIdx = nodes.add(atlas::Field(
+        gridIndexFieldName, atlas::array::make_datatype<gidx_t>(),
+        atlas::array::make_shape(nodes.size())));
+    auto gridIdxView = atlas::array::make_view<gidx_t, 1>(gridIdx);
+    for (idx_t n = 0; n < nodes.size(); ++n) {
+      const APoint & p = active[gidxView(n) - 1];
+      gridIdxView(n) = static_cast<gidx_t>(p.jG) * niEff_ + p.iG + 1;
+    }
+  }
 
   functionSpace_ = atlas::functionspace::NodeColumns(
       mesh, atlas::util::Config("mpi_comm", comm.name()));
