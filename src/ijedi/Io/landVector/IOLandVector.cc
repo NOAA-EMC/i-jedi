@@ -188,34 +188,11 @@ void IOLandVector::write(const atlas::FieldSet & fieldsVector,
   oops::Log::trace() << classname() << " write started" << std::endl;
   
   auto fs = geom_.functionSpace();
-
-  const size_t localSize = fs.size();
-
-  // 1. Get the global_index field from the Geometry's fieldSet or create/access it via FunctionSpace
-  atlas::Field globalIndexField = geom_.fields().field("global_index");
-
-  // 2. Make a view on the global_index field (type atlas::gidx_t)
-  auto localGidx = atlas::array::make_view<atlas::gidx_t, 1>(globalIndexField);
-
-  // 3. Populate the double __gidx field for gather
-  atlas::Field gidxField = fs.createField<double>(
-    atlas::option::name("__gidx") | atlas::option::levels(1));
-
-  auto gv = atlas::array::make_view<double, 2>(gidxField);
-  for (atlas::idx_t n = 0; n < fs.size(); ++n) {
-    gv(n, 0) = static_cast<double>(localGidx(n));
-  }
-
-  atlas::Field globalGidxField = fs.createField<double>(
-      atlas::option::name("__gidx") | atlas::option::levels(1)
-      | atlas::option::global());
-  fs.gather(gidxField, globalGidxField);  // collective
-
-  auto gIdx = atlas::array::make_view<double, 2>(globalGidxField);
-  size_t globalSize = static_cast<size_t>(globalGidxField.shape(0));
-
-
-  // 5. Create serial FunctionSpace on rank 0
+  const size_t numLocs = fs.size();
+	
+  auto globalIdx = atlas::array::make_view<atlas::gidx_t, 1>(fs.global_index());
+	
+  // Create serial FunctionSpace on rank 0
   atlas::FieldSet fieldsSerial;
   for (const auto & field : fieldsVector) {
     // Pass the matching metadata/options from the target field
@@ -229,7 +206,9 @@ void IOLandVector::write(const atlas::FieldSet & fieldsVector,
   // Gather distributed data smoothly from all parallel ranks back into Rank 0
   fs.gather(fieldsVector, fieldsSerial);
 
-  // Resolve the valid time dynamically
+  size_t global_numLocs = static_cast<size_t>(fieldsSerial[0].shape(0));
+
+  // Resolve the valid time dynamically: TODO: fix this
   util::DateTime validTime;
   if (fieldsVector.metadata().has("date time")) {
     validTime = util::DateTime(fieldsVector.metadata().get<std::string>("date time"));
@@ -244,8 +223,7 @@ void IOLandVector::write(const atlas::FieldSet & fieldsVector,
 
   // Write to disk exclusively on rank 0
   if (geom_.getComm().rank() == 0) {
-    //const util::DateTime dateTime(datTimeString);
-    this->writeVectorFields(fieldsSerial, globalSize, fileionames, fileioscaling);  //, fullconfig);
+    this->writeVectorFields(fieldsSerial, global_numLocs, fileionames, fileioscaling);  //, fullconfig);
   }
   oops::Log::trace() << classname() << " write done" << std::endl;
 
@@ -257,41 +235,30 @@ void IOLandVector::writeVectorFields(const atlas::FieldSet & fields,
                                              const eckit::LocalConfiguration & ioNames,
                                              const eckit::LocalConfiguration & ioScaling) const
 { 
-  // NetCDF IDs
-  // ----------
-  int fileId, fIv, locId, layerId, timId;
-  std::map<std::string, int> fieldIvs;
+	
+  // land vector file has dimensions:
+  // time = 1, soil_levels=4, snow_levels=3, snso_levels=7, radiation_bands=2
+  //   temperature_2m(time, location) ;
+  //   soil_moisture_vol(time, soil_levels, location) ;
+  //   snow_level_ice(time, snow_levels, location) ;
+  //   interface_depth(time, snso_levels, location) ;
+  //   albedo_diffuse(time, radiation_bands, location) ;
+  // use ufs land driver output format here.
+	
   int nTim = 1;
-  int num_layers; // = 4;
+  int soil_levels = 4;
+  int snow_levels = 3; 
+  int snso_levels = 7;
+  int radiation_bands = 2;
 
-  //int num_locations = geom_.globalNodeCount();
+  // netcdf ids for above dims
+  int fileId, fIv, locId, timId, soilId, snowId, snsoId, radbandId;
+  // fields id map
+  std::map<std::string, int> fieldIvs;
 
-  // Get the name of the file and adjust with datetime
-  // -------------------------------------------------
-  /*std::string pathFile = params_.filename.value();
-   // TODO: remove this later--for now to deal with default name
-  if (pathFile.find("%Y") == std::string::npos) {
-    pathFile += "%Y%m%d_%H%M%Sz";
-  }
-  if (pathFile.find(".nc") == std::string::npos) {
-    pathFile += ".nc4";
-  }
-
-  // Format the datetime string
-  pathFile = time.formatString(pathFile);*/
-  /*if (fullconfig.has("member")) {
-      const int ensmember = fullconfig.getInt("member");
-      oops::Log::warning() << "writing output for ensemble member " << ensmember << std::endl;
-  } else {
-      oops::Log::warning() << "Warnging! no ens member found. Ensure this is a deterministic run " << std::endl;
-  }*/
-
-  num_layers = params_.num_layers.value();
+  // num layers to write out (if different from the id dims)
+  num_layers = params_.num_layers.value(); 
   std::string pathFile = params_.datapath.value() + "/" + params_.filename.value();
-
-  // Replace member number (ensemble applciaitons)
-  //util::stringfunctions::swapNameMember(params_.toConfiguration(), pathFile);
-  //util::stringfunctions::swapNameMember(fullconfig, pathFile);
 
   bool update_existing_file = params_.update_existing_file.value();
 
@@ -311,10 +278,7 @@ void IOLandVector::writeVectorFields(const atlas::FieldSet & fields,
 
         ASSERT(field.shape(0) == num_locations);  // Ensure the field has the expected number of locations
 
-        if (field.rank() !=1 && field.rank() != 2) {
-          ABORT("IOLandVector::writeVectorFields - Unsupported field rank: " + std::to_string(field.rank()));
-        }
-	// Get the variable ID for this field
+	    // Get the variable ID for this field
         nc_rc(nc_inq_varid(fileId, fieldName.c_str(), &fIv), "Inquire var id " + fieldName);
         // Insert field into the fieldIvs map
         fieldIvs[field.name()] = fIv;
@@ -322,12 +286,10 @@ void IOLandVector::writeVectorFields(const atlas::FieldSet & fields,
       }
   } else {
       // Create a file to write fields into
-      // ----------------------------------
       nc_rc(nc_create(pathFile.c_str(), NC_CLOBBER | NC_NETCDF4, &fileId), "nc_create" + pathFile);
       oops::Log::trace() << "nc created" << pathFile << std::endl;
 
       // Set float precision for fields
-      // ------------------------------
       const int floatPrecision = params_.floatPrecision.value();
       const int ncPrec = (floatPrecision == 4) ? NC_FLOAT : NC_DOUBLE;
 
@@ -344,10 +306,13 @@ void IOLandVector::writeVectorFields(const atlas::FieldSet & fields,
       const util::Duration duration = time - epoch;
       int seconds_since_epoch = duration.toSeconds();
 
-      nc_rc(nc_def_dim(fileId, params_.locationName.value().c_str(), num_locations, &locId), "nc_def_dim (location)");
-      nc_rc(nc_def_dim(fileId, params_.layerName.value().c_str(), num_layers, &layerId), "nc_def_dim (layer)");
-      nc_rc(nc_def_dim(fileId, params_.timeName.value().c_str(), nTim, &timId), "nc_def_dim (time)");
-
+	  nc_rc(nc_def_dim(fileId, params_.timeName.value().c_str(), nTim, &timId), "nc_def_dim (time)");
+	  nc_rc(nc_def_dim(fileId, params_.locationName.value().c_str(), num_locations, &locId), "nc_def_dim (location)");
+	  nc_rc(nc_def_dim(fileId, "soil_levels", soil_levels, &soilId), "nc_def_dim (soil_levels)");
+	  nc_rc(nc_def_dim(fileId, "snow_levels", snow_levels, &snowId), "nc_def_dim (snow_levels)");
+	  nc_rc(nc_def_dim(fileId, "snso_levels", snso_levels, &snsoId), "nc_def_dim (snso_levels)");
+      nc_rc(nc_def_dim(fileId, "radiation_bands", radiation_bands, &radbandId), "nc_def_dim (radiation_bands)");
+	
       // Write the dimension variables: only time for now
       nc_rc(nc_def_var(fileId, params_.timeName.value().c_str(), NC_INT, 1, &timId, &fIv),
             "nc_def_var (tim)");
@@ -361,7 +326,6 @@ void IOLandVector::writeVectorFields(const atlas::FieldSet & fields,
       // --------------------------------------------------
       
       // Define all the fields that will be written
-      // ------------------------------------------
       for (auto& field : fields) {
         
         // Get IO name for this field
@@ -377,17 +341,19 @@ void IOLandVector::writeVectorFields(const atlas::FieldSet & fields,
 
         std::vector<int> fieldDims; // = {timId, locId};  // only one layer written out
         // Create field and unpack data into it
-	if (field.rank() == 1) {
+	    //else if (field.rank() == 2) {   // TODO: check this
+		if (field.shape(1) == 1) {
           fieldDims = {timId, locId};
-        } 
-	else if (field.rank() == 2) {
-	  if (field.shape(1) > 1) {
-            fieldDims = {timId, layerId, locId};
-	  } else {
-	    fieldDims = {timId, locId};
-	  }
+        } else if (field.shape(1) == 2) {
+          fieldDims = {timId, radbandId, locId};
+	    } else if (field.shape(1) == 3) {
+	       fieldDims = {timId, snowId, locId};
+		} else if (field.shape(1) == 4) {
+	       fieldDims = {timId, soilId, locId};
+		} else if (field.shape(1) == 7) {
+	       fieldDims = {timId, snsoId, locId};
         } else {
-          ABORT("IOLandVector::writeVectorFields - Unsupported field rank: " + std::to_string(field.rank()));
+            ABORT("IOLandVector::writeVectorField - " + fieldName + " with unsupported dimension size: " + std::to_string(field.shape(1));
         }
 
         // Define the field in the file
@@ -417,7 +383,6 @@ void IOLandVector::writeVectorFields(const atlas::FieldSet & fields,
         fieldIvs[field.name()] = fIv;
       }
       // End definition mode
-      // -------------------
       nc_rc(nc_enddef(fileId), "nc_enddef");
 
       // Write coordinate data 
@@ -425,40 +390,24 @@ void IOLandVector::writeVectorFields(const atlas::FieldSet & fields,
   }
   
   // Write the fields into the file
-  // ------------------------------
   for (auto& field : fields) {
  
     // Create field and unpack data into it
-    if (field.rank() == 2) {
-      // int numLayers = field.shape(1);
-      // Standard multi-level or Rank-2 surface field [Points, layers]
-      auto fieldView = atlas::array::make_view<double, 2>(field);
-      // Vector to hold the packed field
-      std::vector<double> values(field.size());
-      for (size_t k = 0; k < field.shape(1); ++k) {
-          for (size_t i = 0; i < field.shape(0); ++i) {
-            values[ k*num_locations + i ] = fieldView(i, k);
-          }
+    auto fieldView = atlas::array::make_view<double, 2>(field);
+    // Vector to hold the packed field
+    std::vector<double> values(field.size());
+    for (size_t k = 0; k < field.shape(1); ++k) {
+      for (size_t i = 0; i < field.shape(0); ++i) {
+        values[ k*num_locations + i ] = fieldView(i, k);
       }
-      nc_rc(nc_put_var_double(fileId, fieldIvs[field.name()], values.data()), "nc_put_var_double " + field.name());
-    } else if (field.rank() == 1) {
-      // Pure Rank-1 surface field [Points]
-      auto fieldView = atlas::array::make_view<double, 1>(field);
-      // Vector to hold the packed field
-      std::vector<double> values(field.size());
-      for (size_t j = 0; j < field.shape(0); ++j) {
-          values[j] = fieldView(j);
-      }
-      nc_rc(nc_put_var_double(fileId, fieldIvs[field.name()], values.data()), "nc_put_var_double " + field.name());
-    } else {
-      ABORT("IOLandVector::readVectorFields - Unsupported field rank: " + std::to_string(field.rank()));
     }
+    nc_rc(nc_put_var_double(fileId, fieldIvs[field.name()], values.data()), "nc_put_var_double " + field.name());
+
     // Write the field to the file
     //nc_rc(nc_put_var_double(fileId, fieldIvs[field.name()], values.data()), "nc_put_var_double " + field.name());
   }
 
   // Close netCDF file
-  // -----------------
   nc_rc(nc_close(fileId), "nc_close");
 }
 
