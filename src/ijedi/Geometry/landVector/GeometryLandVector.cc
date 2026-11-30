@@ -5,19 +5,15 @@
  * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
  */
 
- // A geometry class that only needs lat/lon/elevation information--for land (snow/soil) DA over independent grids.
- // Written with the intent of being a minimal geometry class that can be used for land DA over independent grids, without requiring a full model geometry.
- // Written with the help of Gemeni, fully reviewed and tested by land DA team.
+ // A geometry class for land (soil and land snow) subset of the FV3 grids  
+ // lat/lon/elevation/FV3-tile indices at land-points are read from vector static file
+ // and are partitioned among mpi ranks while maintaining neighboring grid information for interpolation
+ // Written with the intent of being a minimal geometry class that can be used for land DA, excluding water bodies 
+ // A maximum grid cell edge criteria avoids mesh cells across seas
+ // Authors: Tseganeh Z Gichamo and Google GEMENI 
+ // All AI generated code fully reviewed and tested by land DA team member.
   
-#include <netcdf.h>
 
-#include <string>
-#include <vector>
-#include <iomanip>  // Required for std::setprecision and std::fixed
-#include <iostream>
-#include <utility>
-
-#include "atlas/array.h"
 #include "atlas/functionspace/PointCloud.h"
 #include "atlas/functionspace/NodeColumns.h"
 #include "atlas/grid/Distribution.h"
@@ -30,8 +26,6 @@
 
 #include "atlas/meshgenerator.h"
 #include "atlas/mesh/actions/BuildParallelFields.h"
-//#include "atlas/mesh/actions/BuildDelaunay.h"
-//#include "atlas/mesh/actions/Dispatch.h"
 
 #include "atlas/output/Gmsh.h"
 #include "atlas/util/Earth.h"
@@ -46,12 +40,11 @@
 #include "oops/util/FieldSetHelpers.h"
 #include "atlas/util/Earth.h"
 #include "atlas/util/KDTree.h"
+#include "atlas/array.h"
+#include "atlas/util/Constants.h"
+#include "eckit/mpi/Comm.h"
 
-#include "ijedi/Geometry/landVector/GeometryLandVector.h"
-
-#include <vector>
 #include <algorithm>
-#include <cmath>
 #include <cstdint>
 #include "atlas/util/Point.h"
 
@@ -60,12 +53,16 @@
 #include <vector>
 #include <cmath>
 #include <array>
-#include "atlas/array.h"
-#include "atlas/util/Constants.h"
-
 #include <tuple>
-#include "eckit/mpi/Comm.h"
+#include <string>
+#include <iomanip>  // Required for std::setprecision and std::fixed
+#include <iostream>
+#include <utility>
+#include <netcdf.h>
 
+#include "ijedi/Geometry/landVector/GeometryLandVector.h"
+//#include "ijedi/Geometry/landVector/GeometryLandVector_Utils.hpp"
+//using namespace landVectorUtils;
 
 static inline void nc_rc(const int return_code, const std::string & operation) {
   if (return_code != NC_NOERR) {
@@ -163,19 +160,27 @@ GeometryLandVector::GeometryLandVector(const eckit::Configuration &config,
   for (size_t i = 0; i < num_points; ++i) {
     global_pts[i] = atlas::PointXY(lons[i], lats[i]);
   }
-  
+
+  // Sort points using Hilbert curve
+  // Warning: only if also sorting other coord vars--tile, i, j
+  // sortLandPointsByHilbert(global_pts);    //TODO: Sort corresponding elevation  
+
   size_t points_per_rank = num_points / nproc;
   size_t remainder = num_points % nproc;
   
   size_t start_idx = my_rank * points_per_rank + std::min<size_t>(my_rank, remainder);
   size_t local_count = points_per_rank + (my_rank < remainder ? 1 : 0);
 
-  std::vector<int> rank_owning(num_points, 0);
   // Assign balanced chunks across MPI ranks
+  std::vector<int> rank_owning(num_points, 0);
+  // use equal regions partitioner--saves time during interpolation
+  atlas::UnstructuredGrid ugrid(global_pts);
+  atlas::grid::Partitioner partitioner("equal_regions");
+  atlas::grid::Distribution dist(ugrid, partitioner);
   for (size_t i = 0; i < num_points; ++i) {
-    rank_owning[i] = static_cast<int>((i * nproc) / num_points);
+    rank_owning[i] = dist.partition(i);
   }
-  
+
   // 3. Assign rank specific tile/index info 
   std::vector<atlas::PointXY> rank_points;
   std::vector<int> rank_tiles;
