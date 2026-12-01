@@ -5,14 +5,29 @@
  * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
  */
 
- // A geometry class for land (soil and land snow) subset of the FV3 grids  
- // lat/lon/elevation/FV3-tile indices at land-points are read from vector static file
+ // A geometry class for land (soil and land snow) subset of the FV3 cube sphere grids  
+ // lat/lon/elevation/FV3-tile indices at land-points are read from vector static file,
  // and are partitioned among mpi ranks while maintaining neighboring grid information for interpolation
  // Written with the intent of being a minimal geometry class that can be used for land DA, excluding water bodies 
- // A maximum grid cell edge criteria avoids mesh cells across seas
- // Authors: Tseganeh Z Gichamo and Google GEMENI 
+ // A maximum grid cell edge criteria avoids mesh cells across sea
+ // Authors: Tseganeh Z Gichamo and Google Gemeni
  // All AI generated code fully reviewed and tested by land DA team member.
-  
+ 
+ //--- Sample yaml geometry section---------------
+ // geometry:
+ //   geometry_type: landVector
+ //   nlevels: 1
+ //   latlon_file: "./static_inputs/C384.mx025/ufs-land_C384.mx025_static_fields.nc"
+ //   lat_name: latitude
+ //   lon_name: longitude
+ //   elev_name: elevation
+ //   halo_radius: 25.  #km
+ //   grid_resol: C384.mx025
+ //   resolution: 384
+ //   maximum_edge_size_deg: 3.0
+ //   save_grid_gmsh_to: "C384_NCxyz.msh"
+ //-----------------------------------------------
+ 
 
 #include "atlas/functionspace/PointCloud.h"
 #include "atlas/functionspace/NodeColumns.h"
@@ -232,36 +247,46 @@ GeometryLandVector::GeometryLandVector(const eckit::Configuration &config,
     globalCoordToIdx[pack_tile_ij(global_tile[g], global_i[g], global_j[g])] = g;
   }
 
-  // 4b. Precompute perimeter cells (i=1, i=N, j=1, j=N) and geometric seam lookup
-  // (Used by both Step 5 for MPI ghost requests and Step 9 for quad generation)
+  // 4b. Precompute perimeter cells and build a KDTree for O(log N) seam lookup
   const int N = config.getInt("resolution", 384);
-  const int idxMin = 1; //
+  const int idxMin = 1;
   const int idxMax = (idxMin == 1) ? N : (N - 1);
-
-  struct BoundaryCell {
-    int t, i, j;
-    double x, y, z;
-  };
-  std::vector<BoundaryCell> boundaryCells;
-  for (size_t g = 0; g < num_points; ++g) {
-    int bt = global_tile[g];
-    int bi = global_i[g];
-    int bj = global_j[g];
-    if (bi == idxMin || bi == idxMax || bj == idxMin || bj == idxMax ) {
-      double rlon = lons[g] * M_PI / 180.0;
-      double rlat = lats[g] * M_PI / 180.0;
-      boundaryCells.push_back({
-          bt, bi, bj,
-          std::cos(rlat) * std::cos(rlon),
-          std::cos(rlat) * std::sin(rlon),
-          std::sin(rlat)});
-    }
-  }
-
   // Great-circle distance check on the unit sphere (avoids polar convergence and 0/360 wrap issues)
   // use value that safely allows stretched cubed-sphere corners while rejecting trans-oceanic jumps.
   const double maxEdgeDeg = config.getDouble("maximum_edge_size_deg", 3.0);
   const double maxChordSq = std::pow(2.0 * std::sin((maxEdgeDeg * M_PI / 180.0) / 2.0), 2);
+
+  // Build 1 KDTree per tile (tiles 1..6) containing only that tile's perimeter land cells
+  std::array<atlas::util::IndexKDTree, 7> tileBoundaryTrees;
+  std::array<std::vector<Fv3Corner>, 7> tileBoundaryCorners;
+  std::array<std::vector<std::array<double, 3>>, 7> tileBoundaryXYZ;
+
+  for (size_t g = 0; g < num_points; ++g) {
+    int bt = global_tile[g];
+    int bi = global_i[g];
+    int bj = global_j[g];
+    if (bt >= 1 && bt <= 6 && (bi == idxMin || bi == idxMax || bj == idxMin || bj == idxMax)) {
+      double rlon = lons[g] * M_PI / 180.0;
+      double rlat = lats[g] * M_PI / 180.0;
+      tileBoundaryXYZ[bt].push_back({
+          std::cos(rlat) * std::cos(rlon),
+          std::cos(rlat) * std::sin(rlon),
+          std::sin(rlat)});
+      tileBoundaryCorners[bt].push_back({bt, bi, bj});
+    }
+  }
+
+  for (int t = 1; t <= 6; ++t) {
+    if (!tileBoundaryXYZ[t].empty()) {
+      tileBoundaryTrees[t].reserve(tileBoundaryXYZ[t].size());
+      for (size_t k = 0; k < tileBoundaryXYZ[t].size(); ++k) {
+        tileBoundaryTrees[t].insert(atlas::Point3(tileBoundaryXYZ[t][k][0],
+                                                  tileBoundaryXYZ[t][k][1],
+                                                  tileBoundaryXYZ[t][k][2]), k);
+      }
+      tileBoundaryTrees[t].build();
+    }
+  }
 
   auto find_nearest_foreign_cell = [&](int t, int i, int j) -> std::pair<Fv3Corner, bool> {
     auto it = globalCoordToIdx.find(pack_tile_ij(t, i, j));
@@ -269,28 +294,30 @@ GeometryLandVector::GeometryLandVector(const eckit::Configuration &config,
     size_t g = it->second;
     double rlon = lons[g] * M_PI / 180.0;
     double rlat = lats[g] * M_PI / 180.0;
-    double x0 = std::cos(rlat) * std::cos(rlon);
-    double y0 = std::cos(rlat) * std::sin(rlon);
-    double z0 = std::sin(rlat);
+    atlas::Point3 p0(std::cos(rlat) * std::cos(rlon),
+                     std::cos(rlat) * std::sin(rlon),
+                     std::sin(rlat));
 
     double bestD2 = maxChordSq;
     Fv3Corner bestCorner{};
     bool found = false;
 
-    for (const auto& bc : boundaryCells) {
-      if (bc.t == t) continue;
-      double dx = x0 - bc.x;
-      double dy = y0 - bc.y;
-      double dz = z0 - bc.z;
+    for (int ft = 1; ft <= 6; ++ft) {
+      if (ft == t || tileBoundaryXYZ[ft].empty()) continue;
+      auto nn = tileBoundaryTrees[ft].closestPoint(p0);
+      size_t idx = nn.payload();
+      double dx = p0[0] - tileBoundaryXYZ[ft][idx][0];
+      double dy = p0[1] - tileBoundaryXYZ[ft][idx][1];
+      double dz = p0[2] - tileBoundaryXYZ[ft][idx][2];
       double d2 = dx * dx + dy * dy + dz * dz;
       if (d2 < bestD2) {
         bestD2 = d2;
-        bestCorner = {bc.t, bc.i, bc.j};
+        bestCorner = tileBoundaryCorners[ft][idx];
         found = true;
       }
     }
     return {bestCorner, found};
-  };
+  };  
 
   auto get_fv3_quad_corners = [&](int t, int i, int j)
       -> std::tuple<Fv3Corner, Fv3Corner, Fv3Corner, bool> {
@@ -342,7 +369,7 @@ GeometryLandVector::GeometryLandVector(const eckit::Configuration &config,
           atlas::gidx_t req_gid = static_cast<atlas::gidx_t>(neighbor_g_idx + 1);
           requests[owner].push_back(req_gid);
         }
-      }
+      } // if (it != globalCoordToIdx.end()) {
     }
   }
 

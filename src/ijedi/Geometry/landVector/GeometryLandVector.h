@@ -5,19 +5,6 @@
  * which can be obtained at http://www.apache.org/licenses/LICENSE-2.0.
  */
 
- // A geometry class that only needs lat/lon/elevation information--for land (snow/soil) DA over independent grids.
- // Written with the intent of being a minimal geometry class that can be used for land DA over independent grids, without requiring a full model geometry.
- // Written with the help of Gemeneni, fully reviewed and tested by land DA team.
-
-
-/*Sample YAML file to configure the landVector geometry:
-geometry:
-  geometry type: landVector
-  lats: [34.05, 36.16, 39.73]
-  lons: [-118.24, -115.13, -104.99]
-  elevations: [89.0, 610.0, 1609.0
-*/
-
 #pragma once
 
 #include <memory>
@@ -54,7 +41,7 @@ class GeometryLandVector : public GeometryBase {
 
   GeometryLandVector(const GeometryLandVector & other);  // = default;
   
-  GeometryLandVector & operator=(const GeometryLandVector & other) = default;
+  GeometryLandVector & operator=(const GeometryLandVector & other) = delete;
 
   ~GeometryLandVector() = default;
 
