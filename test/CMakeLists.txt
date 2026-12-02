@@ -304,3 +304,26 @@ ecbuild_add_test( TARGET  ijedi_convertstate_fv3-restart_to_fv3-restart
                   COMMAND $<TARGET_FILE:ijedi.x>
                   ARGS    convertstate ${CMAKE_CURRENT_SOURCE_DIR}/testinput/tier1_integration_convertstate-fv3-restart_to_fv3-restart.yaml
                   TEST_DEPENDS ijedi_setup_fv3_testdata)
+
+# The same conversion on a 3x2 layout through the FMS path and the regional (non-FMS) path
+ecbuild_add_test( TARGET  ijedi_convertstate_fv3-restart_to_fv3-restart-fmsref
+                  MPI     6
+                  OMP     1
+                  COMMAND $<TARGET_FILE:ijedi.x>
+                  ARGS    convertstate ${CMAKE_CURRENT_SOURCE_DIR}/testinput/tier1_integration_convertstate-fv3-restart_to_fv3-restart-fmsref.yaml
+                  TEST_DEPENDS ijedi_setup_fv3_testdata)
+
+ecbuild_add_test( TARGET  ijedi_convertstate_fv3-restart_to_fv3-restart-regional
+                  MPI     6
+                  OMP     1
+                  COMMAND $<TARGET_FILE:ijedi.x>
+                  ARGS    convertstate ${CMAKE_CURRENT_SOURCE_DIR}/testinput/tier1_integration_convertstate-fv3-restart_to_fv3-restart-regional.yaml
+                  TEST_DEPENDS ijedi_setup_fv3_testdata)
+
+# Write into the files of the regional test, air_temperature under a new variable name
+ecbuild_add_test( TARGET  ijedi_convertstate_fv3-restart_to_fv3-restart-regional-inplace
+                  MPI     6
+                  OMP     1
+                  COMMAND $<TARGET_FILE:ijedi.x>
+                  ARGS    convertstate ${CMAKE_CURRENT_SOURCE_DIR}/testinput/tier1_integration_convertstate-fv3-restart_to_fv3-restart-regional-inplace.yaml
+                  TEST_DEPENDS ijedi_convertstate_fv3-restart_to_fv3-restart-regional)
