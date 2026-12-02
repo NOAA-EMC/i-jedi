@@ -31,6 +31,9 @@ list(APPEND ijedi_src_files
   Geometry/mom6/GeometryMOM6Utils.cc
   Geometry/mom6/GeometryMOM6Utils.h
 
+  Geometry/landVector/GeometryLandVector.cc
+  Geometry/landVector/GeometryLandVector.h
+
   # Fields
   FieldMetadata/FieldsMetadata.cc
   FieldMetadata/FieldsMetadata.h
@@ -68,6 +71,8 @@ list(APPEND ijedi_src_files
   Io/utils/GridIndex.h
   Io/utils/UpdateNetcdf.cc
   Io/utils/UpdateNetcdf.h
+  Io/landVector/IOLandVector.cc
+  Io/landVector/IOLandVector.h
 
   # Variable change
   VariableChange/SeaSurfaceSalinity.h
