@@ -110,6 +110,8 @@ if(FMS_FOUND)
     Geometry/fv3/GeometryFV3.interface.h
     Io/fv3-history/IoFV3History.cc
     Io/fv3-history/IoFV3History.h
+    Io/fv3-restart/FV3RegionalRestart.cc
+    Io/fv3-restart/FV3RegionalRestart.h
     Io/fv3-restart/IoFV3Restart.cc
     Io/fv3-restart/IoFV3Restart.h
     Io/fv3-restart/IoFV3Restart.interface.h
