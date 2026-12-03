@@ -527,8 +527,13 @@ namespace
       int varid;
       ncCheck(comm, nc_def_var(ncid, var.ioName.c_str(), newType, dims.size(), dims.data(), &varid),
               "nc_def_var", var.ioName, path);
-      ncCheck(comm, nc_def_var_chunking(ncid, varid, NC_CHUNKED, chunks.data()),
-              "nc_def_var_chunking", var.ioName, path);
+      int format;
+      ncCheck(comm, nc_inq_format(ncid, &format), "nc_inq_format", "-", path);
+      if (format == NC_FORMAT_NETCDF4 || format == NC_FORMAT_NETCDF4_CLASSIC)
+      {
+        ncCheck(comm, nc_def_var_chunking(ncid, varid, NC_CHUNKED, chunks.data()),
+                "nc_def_var_chunking", var.ioName, path);
+      }
       putText(comm, ncid, varid, "long_name", var.field, path);
       putText(comm, ncid, varid, "units", fmd.getFieldMetadata(var.field).getVarUnits(), path);
     }
