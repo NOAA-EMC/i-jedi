@@ -46,6 +46,7 @@ namespace ijedi
     typedef oops::UnstructuredInterpolator   LocalInterpolator;
     typedef ufo::ObsLocalization<mist::GeometryIterator> ObsLocalization;
 
+    static void registerModels() {}
     static void registerNorms() {}
   };
 
@@ -73,6 +74,7 @@ namespace ijedi
     typedef oops::UnstructuredInterpolator   LocalInterpolator;
     typedef ufo::ObsLocalization<mist::GeometryIterator> ObsLocalization;
 
+    static void registerModels() {}
     static void registerNorms() {}
   };
 
@@ -97,6 +99,7 @@ namespace ijedi
     typedef oops::UnstructuredInterpolator   LocalInterpolator;
     typedef ufo::ObsLocalization<mist::GeometryIterator> ObsLocalization;
 
+    static void registerModels() {}
     static void registerNorms() {}
   };
 
