@@ -9,6 +9,9 @@ geometry:
   ntiles: 6
   akbk: gfs_127
 state test:
+  # fv3-jedi geometries need 6N tasks, so the allReduceInPlace test cannot build its serial
+  # member geometry.
+  skip allreduce test: true
   statefile:
     date: 2020-12-15T00:00:00Z
     state variables:

@@ -18,6 +18,7 @@
 #include "ijedi/Io/mom6/ReadMOM6Netcdf.h"
 #include "ijedi/Io/mom6/VelocityStagger.h"
 #include "ijedi/Io/mom6/WriteMOM6Netcdf.h"
+#include "ijedi/Io/utils/GridIndex.h"
 
 namespace ijedi
 {
@@ -45,7 +46,7 @@ namespace ijedi
 
       const atlas::FieldSet & gf = geom.fields();
       const auto fs = atlas::functionspace::NodeColumns(gf.field("cos_rot").functionspace());
-      auto localGidx = atlas::array::make_view<atlas::gidx_t, 1>(fs.nodes().global_index());
+      auto localGidx = atlas::array::make_view<atlas::gidx_t, 1>(gridIndex(fs));
       atlas::Field gidx = fs.createField<double>(atlas::option::name("__gidx")
                                                  | atlas::option::levels(1));
       {

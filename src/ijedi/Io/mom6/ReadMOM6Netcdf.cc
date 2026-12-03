@@ -17,6 +17,7 @@
 #include "oops/util/Logger.h"
 
 #include "ijedi/Geometry/mom6/GeometryMOM6.h"
+#include "ijedi/Io/utils/GridIndex.h"
 
 namespace ijedi {
 
@@ -161,8 +162,7 @@ void readMOM6Netcdf(const std::vector<std::string> & filepaths,
       atlas::functionspace::NodeColumns(x.field(0).functionspace());
 
   // --- 1. Gather global indices to root (collective, done once). ---
-  auto localGidx = atlas::array::make_view<atlas::gidx_t, 1>(
-      fs.nodes().global_index());
+  auto localGidx = atlas::array::make_view<atlas::gidx_t, 1>(gridIndex(fs));
   atlas::Field gidxField = fs.createField<double>(
       atlas::option::name("__gidx") | atlas::option::levels(1));
   {
