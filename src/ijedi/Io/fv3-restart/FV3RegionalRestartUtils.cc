@@ -547,10 +547,13 @@ namespace
               path);
       ncCheck(comm, nc_inq_varndims(ncid, varid, &ndims), "nc_inq_varndims", var.ioName, path);
       std::vector<size_t> start, count;
-      slabStartCount(ndims, 0, var.nlev, g.nx(), g.ny(), start, count);
-      const std::vector<float> zeros(g.nGlobal() * var.nlev, 0.0f);
-      ncCheck(comm, nc_put_vara_float(ncid, varid, start.data(), count.data(), zeros.data()),
-              "nc_put_vara (zeros)", var.ioName, path);
+      const std::vector<float> zeros(g.nGlobal(), 0.0f);
+      for (int level = 0; level < var.nlev; ++level)
+      {
+        slabStartCount(ndims, level, 1, g.nx(), g.ny(), start, count);
+        ncCheck(comm, nc_put_vara_float(ncid, varid, start.data(), count.data(), zeros.data()),
+                "nc_put_vara (zeros)", var.ioName, path);
+      }
     }
     ncCheck(comm, nc_close(ncid), "nc_close (add variables)", "-", path);
   }
