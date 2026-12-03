@@ -11,7 +11,6 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <iostream>
@@ -28,6 +27,7 @@
 #include "eckit/exception/Exceptions.h"
 #include "eckit/mpi/Comm.h"
 
+#include "oops/util/abor1_cpp.h"
 #include "oops/util/Logger.h"
 
 #include "ijedi/Geometry/Geometry.h"
@@ -44,16 +44,6 @@ namespace
   const char psName[] = "air_pressure_at_surface";
   const char delpName[] = "air_pressure_thickness";
 
-  // -------------------------------------------------------------------------------------------------
-  // Abort the whole job. Most checks run on only some of the ranks, where an exception would leave
-  // the others waiting in the next collective.
-  [[noreturn]] void fatal(MPI_Comm comm, const int code, const std::string &msg)
-  {
-    std::cerr << "ijedi fv3 regional restart: " << msg << std::endl;
-    MPI_Abort(comm, code);
-    std::abort();
-  }
-
   void ncCheck(MPI_Comm comm, const int status, const std::string &what, const std::string &var,
                const std::string &path)
   {
@@ -68,7 +58,7 @@ namespace
         msg += " (a parallel open of a classic, 64-bit offset or CDF5 file needs netCDF built with "
                "PnetCDF; a netCDF-4 file needs netCDF built with parallel HDF5)";
       }
-      fatal(comm, 2, msg);
+      ABORT(msg);
     }
   }
 
@@ -302,27 +292,27 @@ namespace
       int offset = 0;
       for (const auto &start : iWidth)
       {
-        if (start.first - 1 != offset) fatal(comm, 60, "compute domains do not tile the grid in x");
+        if (start.first - 1 != offset) ABORT("compute domains do not tile the grid in x");
         colIndex[start.first] = static_cast<int>(colStart_.size());
         colStart_.push_back(offset);
         colWidth_.push_back(start.second);
         offset += start.second;
       }
-      if (offset != nx_) fatal(comm, 60, "compute domains do not cover the grid in x");
+      if (offset != nx_) ABORT("compute domains do not cover the grid in x");
       offset = 0;
       for (const auto &start : jHeight)
       {
-        if (start.first - 1 != offset) fatal(comm, 60, "compute domains do not tile the grid in y");
+        if (start.first - 1 != offset) ABORT("compute domains do not tile the grid in y");
         rowIndex[start.first] = static_cast<int>(bandCount_.size());
         bandCount_.push_back(nx_ * start.second);
         bandDispl_.push_back(nx_ * offset);
         offset += start.second;
       }
-      if (offset != g.ny()) fatal(comm, 60, "compute domains do not cover the grid in y");
+      if (offset != g.ny()) ABORT("compute domains do not cover the grid in y");
 
       const int ncols = static_cast<int>(colStart_.size());
       const int nrows = static_cast<int>(bandCount_.size());
-      if (ncols * nrows != npes) fatal(comm, 60, "compute domains are not a rectangular layout");
+      if (ncols * nrows != npes) ABORT("compute domains are not a rectangular layout");
       colOf_.resize(npes);
       rowOf_.resize(npes);
       std::vector<int> seen(npes, 0);
@@ -334,7 +324,7 @@ namespace
             all[4 * r + 3] * nx_ != bandCount_[rowOf_[r]] ||
             seen[rowOf_[r] * ncols + colOf_[r]]++ > 0)
         {
-          fatal(comm, 60, "compute domains are not a rectangular layout");
+          ABORT("compute domains are not a rectangular layout");
         }
       }
       myCol_ = colOf_[rank];
@@ -453,12 +443,12 @@ namespace
     }
     if (npes < n2d + n3dSmall + n3d)
     {
-      fatal(comm, 61, "the regional restart I/O needs at least " +
-                          std::to_string(n2d + n3dSmall + n3d) + " MPI ranks for these fields (" +
-                          std::to_string(n2d) + " 2D variables + " + std::to_string(n3dSmall) +
-                          " levels of 3D variables with 2-10 levels + " + std::to_string(n3d) +
-                          " 3D variables with more than 10 levels), but runs on " +
-                          std::to_string(npes) + ". Use more ranks or the FMS path.");
+      ABORT("the regional restart I/O needs at least " +
+            std::to_string(n2d + n3dSmall + n3d) + " MPI ranks for these fields (" +
+            std::to_string(n2d) + " 2D variables + " + std::to_string(n3dSmall) +
+            " levels of 3D variables with 2-10 levels + " + std::to_string(n3d) +
+            " 3D variables with more than 10 levels), but runs on " +
+            std::to_string(npes) + ". Use more ranks or the FMS path.");
     }
 
     std::vector<int> ranksPer3d(n3d, 0);
@@ -787,8 +777,8 @@ namespace
       }
       if (xdim < 0 || ydim < 0 || tdim < 0 || (var.nlev > 1 && zdim < 0))
       {
-        fatal(comm, 52, "cannot add variable " + var.ioName + " to file " + path +
-                            ": no matching dimensions");
+        ABORT("cannot add variable " + var.ioName + " to file " + path +
+              ": no matching dimensions");
       }
       oops::Log::info() << "fv3 regional restart: adding new variable " << var.ioName
                         << " to existing file " << path << std::endl;
@@ -899,7 +889,7 @@ void readFV3RegionalRestart(const Geometry &geom, const IoFV3RestartParameters &
     }
     const VarShape shape = inquireVarShape(ncid, varid, v.ioName);
     const std::string error = checkVarShape(shape, v.ioName, g, v.nlev);
-    if (!error.empty()) fatal(comm, 48, error + " in file " + path);
+    if (!error.empty()) ABORT(error + " in file " + path);
     myType = shape.type;
 
     const size_t nmine = plan.mine.lend - myLbegin + 1;
@@ -1164,11 +1154,11 @@ void writeFV3RegionalRestart(const Geometry &geom, const IoFV3RestartParameters 
       int status = nc_inq_varid(ncid, v.ioName.c_str(), &varid);
       if (status != NC_NOERR)
       {
-        fatal(comm, 48, "variable " + v.ioName + " is not in " + path);
+        ABORT("variable " + v.ioName + " is not in " + path);
       }
       const VarShape shape = inquireVarShape(ncid, varid, v.ioName);
       const std::string error = checkVarShape(shape, v.ioName, g, v.nlev);
-      if (!error.empty()) fatal(comm, 48, error + " in file " + path);
+      if (!error.empty()) ABORT(error + " in file " + path);
       types[myVar] = shape.type;
       // Collective: all owners of the file go through its variables in the same order
       for (size_t w = vbegin; w < vend; ++w)
