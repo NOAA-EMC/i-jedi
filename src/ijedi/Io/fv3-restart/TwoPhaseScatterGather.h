@@ -90,7 +90,7 @@ namespace fv3regional
   // Batch slot b of a workspace, as an array of n values of type T
   template <typename T> T *slot(std::vector<double> &ws, const size_t b, const size_t n)
   {
-    return reinterpret_cast<T *>(ws.data()) + b * n;
+    return reinterpret_cast<T *>(ws.data() + b * n);
   }
 
 }  // namespace fv3regional
