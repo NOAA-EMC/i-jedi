@@ -38,6 +38,11 @@ void readRestart(const Geometry &geom, const IoFV3RestartParameters &params,
                  atlas::FieldSet &x, const eckit::LocalConfiguration &ioNames,
                  const eckit::LocalConfiguration &ioScaling)
 {
+  if (!params.ignore_checksum.value())
+  {
+    throw eckit::UserError("fv3 restart: checksum verification is not supported with "
+                           "regional restart: true; use the FMS path to verify checksums", Here());
+  }
   const RegionalGrid g = regionalGrid(geom);
   const MPI_Comm comm = MPI_Comm_f2c(geom.comm().communicator());
   int rank;
