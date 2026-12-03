@@ -68,7 +68,7 @@ namespace ijedi
     oops::Log::trace() << classname() << " read state starting" << std::endl;
 
     if (parameters_.regional_restart.value()) {
-      readFV3RegionalRestart(geom_, parameters_, x, fileionames, fileioscaling);
+      fv3regional::readRestart(geom_, parameters_, x, fileionames, fileioscaling);
     } else {
       const eckit::LocalConfiguration runtimeConfig = makeRuntimeConfig(parameters_, geom_, x);
       ijedi_io_fv3_restart_read_f90(runtimeConfig, geom_.modelData(), x.get(),
@@ -96,7 +96,7 @@ namespace ijedi
     oops::Log::trace() << classname() << " write state starting" << std::endl;
 
     if (parameters_.regional_restart.value()) {
-      writeFV3RegionalRestart(geom_, parameters_, x, fileionames, fileioscaling);
+      fv3regional::writeRestart(geom_, parameters_, x, fileionames, fileioscaling);
     } else {
       const eckit::LocalConfiguration runtimeConfig = makeRuntimeConfig(parameters_, geom_, x);
       ijedi_io_fv3_restart_write_f90(runtimeConfig, geom_.modelData(), x.get(),
