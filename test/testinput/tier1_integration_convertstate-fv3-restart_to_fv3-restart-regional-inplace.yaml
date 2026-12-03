@@ -65,6 +65,46 @@ states:
         northward_wind: va
         air_temperature: T_new
         air_pressure_thickness: DELP
+- input:
+    date: 2020-12-15T00:00:00Z
+    state variables:
+    - air_temperature
+    - air_pressure_thickness
+    - air_pressure_at_surface
+    io:
+      filetype: fv3 restart
+      regional restart: true
+      datapath: data_generated/fv3/
+      filename_core: out_regional_fv_core.res.tile1.nc
+      filename_trcr: out_regional_fv_tracer.res.tile1.nc
+      filename_sfcd: out_regional_sfc_data.res.tile1.nc
+      filename_sfcw: out_regional_fv_srf_wnd.res.tile1.nc
+      filename_cplr: out_regional_coupler.res
+      field io names:
+        eastward_wind: ua
+        northward_wind: va
+        air_temperature: T_new
+        air_pressure_thickness: DELP
+  output:
+    date: 2020-12-15T00:00:00Z
+    state variables:
+    - air_temperature
+    - air_pressure_thickness
+    - air_pressure_at_surface
+    io:
+      filetype: fv3 restart
+      regional restart: true
+      datapath: data_generated/fv3/
+      filename_core: out_regional_readback_fv_core.res.tile1.nc
+      filename_trcr: out_regional_readback_fv_tracer.res.tile1.nc
+      filename_sfcd: out_regional_readback_sfc_data.res.tile1.nc
+      filename_sfcw: out_regional_readback_fv_srf_wnd.res.tile1.nc
+      filename_cplr: out_regional_readback_coupler.res
+      field io names:
+        eastward_wind: ua
+        northward_wind: va
+        air_temperature: T
+        air_pressure_thickness: DELP
 
 test:
   reference filename: testref/convertstate-fv3-restart-to-fv3-restart-regional-inplace.test
