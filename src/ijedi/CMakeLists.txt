@@ -110,9 +110,15 @@ if(FMS_FOUND)
     Geometry/fv3/GeometryFV3.interface.h
     Io/fv3-history/IoFV3History.cc
     Io/fv3-history/IoFV3History.h
+    Io/fv3-restart/FV3RegionalRestart.cc
+    Io/fv3-restart/FV3RegionalRestart.h
+    Io/fv3-restart/FV3RegionalRestartUtils.cc
+    Io/fv3-restart/FV3RegionalRestartUtils.h
     Io/fv3-restart/IoFV3Restart.cc
     Io/fv3-restart/IoFV3Restart.h
     Io/fv3-restart/IoFV3Restart.interface.h
+    Io/fv3-restart/TwoPhaseScatterGather.cc
+    Io/fv3-restart/TwoPhaseScatterGather.h
   )
   list(APPEND ijedi_fv3_fortran_src_files
     Geometry/fv3/ijedi_fv3_akbk_mod.f90
