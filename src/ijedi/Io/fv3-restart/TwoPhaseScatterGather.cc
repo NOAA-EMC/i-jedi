@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "oops/util/abor1_cpp.h"
+#include "oops/util/Timer.h"
 
 namespace ijedi
 {
@@ -31,6 +32,7 @@ namespace
   TwoPhaseDecomposition::TwoPhaseDecomposition(MPI_Comm comm, const RegionalGrid &g)
       : nx_(g.nx()), ni_(g.ni()), nj_(g.nj())
   {
+    util::Timer timer("ijedi::fv3regional", "TwoPhaseDecomposition");
     int rank, npes;
     MPI_Comm_rank(comm, &rank);
     MPI_Comm_size(comm, &npes);

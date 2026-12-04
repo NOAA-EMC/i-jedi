@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <fstream>
+#include <memory>
 #include <numeric>
 #include <string>
 #include <vector>
@@ -23,6 +24,7 @@
 #include "oops/util/abor1_cpp.h"
 #include "oops/util/Logger.h"
 
+#include "ijedi/Geometry/fv3/GeometryFV3.h"
 #include "ijedi/Geometry/Geometry.h"
 #include "ijedi/Io/fv3-restart/FV3RegionalRestartUtils.h"
 #include "ijedi/Io/fv3-restart/IoFV3Restart.h"
@@ -32,6 +34,20 @@ namespace ijedi
 {
 namespace fv3regional
 {
+namespace
+{
+// The two-phase decomposition of the geometry, set up once and then kept by its GeometryFV3
+const TwoPhaseDecomposition &decomposition(const Geometry &geom, MPI_Comm comm,
+                                           const RegionalGrid &g)
+{
+  const auto *fv3Geom = dynamic_cast<const GeometryFV3 *>(&geom.geometryImpl());
+  if (fv3Geom == nullptr) ABORT("fv3 regional restart: the geometry is not an FV3 geometry");
+  std::shared_ptr<TwoPhaseDecomposition> &decomp = fv3Geom->regionalIoDecomposition();
+  if (!decomp) decomp = std::make_shared<TwoPhaseDecomposition>(comm, g);
+  return *decomp;
+}
+}  // namespace
+
 // -------------------------------------------------------------------------------------------------
 
 void readRestart(const Geometry &geom, const IoFV3RestartParameters &params,
@@ -139,7 +155,7 @@ void readRestart(const Geometry &geom, const IoFV3RestartParameters &params,
   // Scatter the slabs to the compute domains, a batch of them at a time
   std::vector<double> delpWork(psFromDelp && !haveDelp ? g.nLocal() * g.npz : 0);
   {
-    const TwoPhaseDecomposition decomp(comm, g);
+    const TwoPhaseDecomposition &decomp = decomposition(geom, comm, g);
     const size_t batch = batchSize(plan, params.max_io_batch_size.value());
     const size_t bandSize = decomp.bandSize();
     const size_t nLocal = g.nLocal();
@@ -403,7 +419,7 @@ void writeRestart(const Geometry &geom, const IoFV3RestartParameters &params,
         slabD.resize(nmine * nGlobal);
     }
     {
-      const TwoPhaseDecomposition decomp(comm, g);
+      const TwoPhaseDecomposition &decomp = decomposition(geom, comm, g);
       const size_t batch = batchSize(plan, params.max_io_batch_size.value());
       const size_t bandSize = decomp.bandSize();
       const size_t nLocal = g.nLocal();
