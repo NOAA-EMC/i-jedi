@@ -26,6 +26,8 @@ namespace ijedi
                 atlas::FieldSet &, bool &, int &);
     void print(std::ostream &) const override;
     std::vector<double> verticalCoord(std::string &) const override;
+    void adjustStateAfterIncrement(atlas::FieldSet &, const atlas::FieldSet &,
+                                   const FieldsMetadata &) const override;
 
    private:
     std::string printMessage_;

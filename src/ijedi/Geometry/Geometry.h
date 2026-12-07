@@ -58,6 +58,11 @@ namespace ijedi
     void addVaderIngredients(atlas::FieldSet &fset) const
       { geometryImpl_->addModelVaderIngredients(fields(), fset, numberLevels_); }
 
+    // Model-specific adjustments of a state after an increment was added to it, via the
+    // per-model hook GeometryBase::adjustStateAfterIncrement (default no-op).
+    void adjustStateAfterIncrement(atlas::FieldSet &state, const atlas::FieldSet &dx) const
+      { geometryImpl_->adjustStateAfterIncrement(state, dx, *fieldsMeta_); }
+
     // Model-specific implementation, for model IO that needs more than the
     // generic fieldset (e.g. the MOM6 structured decomposition).
     const GeometryBase &geometryImpl() const { return *geometryImpl_; }

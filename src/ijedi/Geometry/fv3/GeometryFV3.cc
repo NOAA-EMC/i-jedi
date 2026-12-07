@@ -5,6 +5,7 @@
 #include "eckit/config/LocalConfiguration.h"
 #include "eckit/exception/Exceptions.h"
 
+#include "atlas/array.h"
 #include "atlas/field.h"
 #include "atlas/functionspace.h"
 #include "atlas/grid.h"
@@ -16,6 +17,7 @@
 #include "oops/util/abor1_cpp.h"
 #include "oops/util/Logger.h"
 
+#include "ijedi/FieldMetadata/FieldsMetadata.h"
 #include "ijedi/Geometry/fv3/GeometryFV3.h"
 #include "ijedi/Geometry/fv3/GeometryFV3.interface.h"
 #include "ijedi/Geometry/fv3/GeometryFV3Parameters.h"
@@ -358,6 +360,51 @@ namespace ijedi
     errorMsg << "GeometryFV3::verticalCoord is not implemented" << std::endl;
     ABORT(errorMsg.str());
     return std::vector<double>();  // Never reached, but silences compiler warning
+  }
+
+  // -----------------------------------------------------------------------------------------------
+
+  void GeometryFV3::adjustStateAfterIncrement(atlas::FieldSet &state, const atlas::FieldSet &dx,
+                                              const FieldsMetadata &fieldsMeta) const
+  {
+    // As fv3-jedi's State add_increment. Tracers that were incremented must not be negative.
+    for (const auto &dxField : dx)
+    {
+      const std::string name = dxField.name();
+      if (!state.has(name) || !fieldsMeta.getFieldMetadata(name).getIsTracer()) continue;
+      auto view = atlas::array::make_view<double, 2>(state.field(name));
+      for (atlas::idx_t n = 0; n < view.shape(0); ++n)
+      {
+        for (atlas::idx_t k = 0; k < view.shape(1); ++k) view(n, k) = std::max(view(n, k), 0.0);
+      }
+    }
+
+    // Workaround from fv3-jedi: near-surface fields get the lowest model level increment (the
+    // levels are top down), and 2m humidity is kept non-negative
+    struct SurfaceUpdate
+    {
+      std::string surfaceField;
+      std::string incrementField;
+      bool nonNegative;
+    };
+    const std::vector<SurfaceUpdate> updates = {
+      {"air_temperature_at_2m", "air_temperature", false},
+      {"water_vapor_mixing_ratio_wrt_moist_air_at_2m", "water_vapor_mixing_ratio_wrt_moist_air",
+       true},
+      {"eastward_wind_at_surface", "eastward_wind", false},
+      {"northward_wind_at_surface", "northward_wind", false}};
+    for (const auto &u : updates)
+    {
+      if (!state.has(u.surfaceField) || !dx.has(u.incrementField)) continue;
+      auto sfc = atlas::array::make_view<double, 2>(state.field(u.surfaceField));
+      const auto inc = atlas::array::make_view<const double, 2>(dx.field(u.incrementField));
+      const atlas::idx_t ksurf = inc.shape(1) - 1;
+      for (atlas::idx_t n = 0; n < sfc.shape(0); ++n)
+      {
+        sfc(n, 0) += inc(n, ksurf);
+        if (u.nonNegative) sfc(n, 0) = std::max(sfc(n, 0), 0.0);
+      }
+    }
   }
 
   // -----------------------------------------------------------------------------------------------

@@ -19,6 +19,8 @@ namespace eckit
 namespace ijedi
 {
 
+  class FieldsMetadata;
+
   class GeometryBase
   {
    public:
@@ -39,6 +41,11 @@ namespace ijedi
     ///        the helpers below. Default: no-op.
     virtual void addModelVaderIngredients(const atlas::FieldSet & geomFields,
                                           atlas::FieldSet & fset, int nlevels) const {}
+
+    /// \brief Hook for models to adjust \p state after the increment \p dx (on the
+    ///        same grid) was added to it, e.g. to keep fields physical. Default: no-op.
+    virtual void adjustStateAfterIncrement(atlas::FieldSet & state, const atlas::FieldSet & dx,
+                                           const FieldsMetadata & fieldsMeta) const {}
 
    protected:
     /// \brief Add single-level "longitude"/"latitude" ingredient fields to
