@@ -259,12 +259,12 @@ void writeRestart(const Geometry &geom, const IoFV3RestartParameters &params,
   // listed in "fields to write", if any. ps is not in the model's restart files there; when
   // creating files it is written to sfc_data, as in the FMS path.
   const bool intoExisting = params.write_into_existing_files.value();
-  const std::string resolution =
-      intoExisting ? std::string("native") : params.default_output_resolution.value();
-  if (resolution != "native" && resolution != "32bit" && resolution != "64bit")
+  const std::string precision =
+      intoExisting ? std::string("native") : params.default_output_precision.value();
+  if (precision != "native" && precision != "32bit" && precision != "64bit")
   {
-    throw eckit::UserError("fv3 restart: unrecognized \"default output resolution\" " +
-                           resolution + "; valid options are native, 32bit and 64bit", Here());
+    throw eckit::UserError("fv3 restart: unrecognized \"default output precision\" " +
+                           precision + "; valid options are native, 32bit and 64bit", Here());
   }
   std::vector<std::string> fieldsToWrite;
   if (intoExisting && params.fields_to_write.value())
@@ -320,6 +320,8 @@ void writeRestart(const Geometry &geom, const IoFV3RestartParameters &params,
         throw eckit::UserError("fv3 restart: \"write into existing files\" but file is empty: " +
                                path, Here());
       }
+      oops::Log::warning() << "fv3 restart: file exists but is empty, creating it from scratch: "
+                           << path << std::endl;
       fileExists[file] = 0;  // created from scratch
     }
     if (intoExisting && !fileExists[file])
@@ -331,15 +333,15 @@ void writeRestart(const Geometry &geom, const IoFV3RestartParameters &params,
     if (intoExisting)
       action = "Replace " + fieldsStr + " in existing file.";
     else if (fileExists[file])
-      action = "Clobber existing file and write " + fieldsStr + " (" + resolution + ").";
+      action = "Clobber existing file and write " + fieldsStr + " (" + precision + ").";
     else
-      action = "Create new file and write " + fieldsStr + " (" + resolution + ").";
+      action = "Create new file and write " + fieldsStr + " (" + precision + ").";
     oops::Log::info() << action << " " << path << std::endl;
   }
 
-  // Storage precision of each variable: the existing file's, else from "default output resolution"
+  // Storage precision of each variable: the existing file's, else from "default output precision"
   // (native is the model's double precision)
-  std::vector<int> types(nvars, resolution == "32bit" ? NC_FLOAT : NC_DOUBLE);
+  std::vector<int> types(nvars, precision == "32bit" ? NC_FLOAT : NC_DOUBLE);
   if (intoExisting) std::fill(types.begin(), types.end(), 0);
 
   std::vector<int> nlevs;

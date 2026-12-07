@@ -116,9 +116,9 @@ namespace ijedi
                                                       false, this};
 
       // Precision of the variables of new files: native, 32bit or 64bit
-      oops::Parameter<std::string> default_output_resolution{"default output resolution",
-                                                             "native, 32bit or 64bit",
-                                                             "native", this};
+      oops::Parameter<std::string> default_output_precision{"default output precision",
+                                                            "native, 32bit or 64bit",
+                                                            "native", this};
 
       // Tunable for Lustre file systems
       oops::Parameter<int> lustre_stripe_size{"lustre stripe size",
