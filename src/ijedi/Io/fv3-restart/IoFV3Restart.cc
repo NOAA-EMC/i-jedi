@@ -7,6 +7,7 @@
 #include "oops/util/Logger.h"
 #include "oops/util/Timer.h"
 #include "ijedi/Geometry/Geometry.h"
+#include "ijedi/Io/fv3-restart/FV3RegionalRestart.h"
 #include "ijedi/Io/fv3-restart/IoFV3Restart.h"
 #include "ijedi/Io/fv3-restart/IoFV3Restart.interface.h"
 
@@ -66,9 +67,13 @@ namespace ijedi
     util::Timer timer(classname(), "read state");
     oops::Log::trace() << classname() << " read state starting" << std::endl;
 
-    const eckit::LocalConfiguration runtimeConfig = makeRuntimeConfig(parameters_, geom_, x);
-    ijedi_io_fv3_restart_read_f90(runtimeConfig, geom_.modelData(), x.get(),
-                                  fileionames, fileioscaling);
+    if (parameters_.regional_restart.value()) {
+      fv3regional::readRestart(geom_, parameters_, x, fileionames, fileioscaling);
+    } else {
+      const eckit::LocalConfiguration runtimeConfig = makeRuntimeConfig(parameters_, geom_, x);
+      ijedi_io_fv3_restart_read_f90(runtimeConfig, geom_.modelData(), x.get(),
+                                    fileionames, fileioscaling);
+    }
 
     // Halo-exchange the fields the Fortran reader just filled, as the MOM6 reader already does.
     // Needed because the reader populates owned points only, so the halo keeps its allocated
@@ -90,9 +95,13 @@ namespace ijedi
     util::Timer timer(classname(), "write state");
     oops::Log::trace() << classname() << " write state starting" << std::endl;
 
-    const eckit::LocalConfiguration runtimeConfig = makeRuntimeConfig(parameters_, geom_, x);
-    ijedi_io_fv3_restart_write_f90(runtimeConfig, geom_.modelData(), x.get(),
-                                   fileionames, fileioscaling);
+    if (parameters_.regional_restart.value()) {
+      fv3regional::writeRestart(geom_, parameters_, x, fileionames, fileioscaling);
+    } else {
+      const eckit::LocalConfiguration runtimeConfig = makeRuntimeConfig(parameters_, geom_, x);
+      ijedi_io_fv3_restart_write_f90(runtimeConfig, geom_.modelData(), x.get(),
+                                     fileionames, fileioscaling);
+    }
 
     oops::Log::trace() << classname() << " write state done" << std::endl;
   }
