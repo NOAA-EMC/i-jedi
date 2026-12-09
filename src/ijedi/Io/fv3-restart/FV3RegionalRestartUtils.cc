@@ -170,8 +170,8 @@ namespace
     if (nlev == 1) file = kSfcd;
     if (name == psName) file = kSfcd;
     if (name == "geopotential_at_surface") file = kCore;
-    if (name == "eastward_wind_at_surface") file = kSfcw;
-    if (name == "northward_wind_at_surface") file = kSfcw;
+    if (name == "eastward_wind_at_surface_adjacent_layer") file = kSfcw;
+    if (name == "northward_wind_at_surface_adjacent_layer") file = kSfcw;
     if (contains("orog")) file = kOrog;
     if (contains("fraction_of_land")) file = kOrog;
     if (contains("cold")) file = kCold;
