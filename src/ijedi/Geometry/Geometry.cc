@@ -18,42 +18,13 @@
 namespace ijedi
 {
   // -----------------------------------------------------------------------------------------------
-  Geometry::ModelGeometry Geometry::createModelGeometry(const eckit::Configuration &geomConf,
-                                                        const eckit::mpi::Comm &comm)
-  {
-    ModelGeometry model;
-
-    // Get the type
-    if (geomConf.has("geometry_type"))
-    {
-      model.type = geomConf.getString("geometry_type");
-    } else {
-      // Abort
-      std::stringstream errorMsg;
-      errorMsg << "Geometry type (geometry_type) not specified in configuration.";
-      throw eckit::BadValue(errorMsg.str(), Here());
-    }
-
-    // Create the geometry implementation (which will set the level order and count)
-    model.impl = GeometryBase::create(geomConf, comm, model.modelData, model.functionspace,
-                                      model.fields, model.levelsAreTopDown, model.numberLevels);
-    return model;
-  }
-  // -----------------------------------------------------------------------------------------------
-  Geometry::Geometry(const eckit::mpi::Comm &comm, ModelGeometry model)
-      : mist::Geometry(comm, model.levelsAreTopDown, model.numberLevels),
-        geometryImpl_(std::move(model.impl)), type_(std::move(model.type))
-  {
-    modelData_ = std::move(model.modelData);
-    functionspace_ = std::move(model.functionspace);
-    fields_ = std::move(model.fields);
-  }
-  // -----------------------------------------------------------------------------------------------
   Geometry::Geometry(const eckit::Configuration &geomConf, const eckit::mpi::Comm &comm)
-      : Geometry(comm, createModelGeometry(geomConf, comm))
+      : Geometry(comm, GeometryBase::create(geomConf, comm))
   {
     // Trace
     oops::Log::trace() << "Geometry constructor starting" << std::endl;
+
+    type_ = geomConf.getString("geometry_type");
 
     // Construct the fields metadata object using numLevels and the model data (e.g. the sea-ice
     // dimensions) from the geometry implementation
@@ -109,6 +80,15 @@ namespace ijedi
 
     // Trace
     oops::Log::trace() << "Geometry constructor finished" << std::endl;
+  }
+  // -----------------------------------------------------------------------------------------------
+  Geometry::Geometry(const eckit::mpi::Comm &comm, ModelGeometry geom)
+      : mist::Geometry(comm, geom.levelsAreTopDown, geom.numberLevels),
+        geometryImpl_(std::move(geom.impl))
+  {
+    modelData_ = std::move(geom.modelData);
+    functionspace_ = std::move(geom.functionspace);
+    fields_ = std::move(geom.fields);
   }
   // -----------------------------------------------------------------------------------------------
   Geometry::~Geometry()

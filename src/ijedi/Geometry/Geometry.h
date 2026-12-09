@@ -7,7 +7,6 @@
 
 #include <boost/shared_ptr.hpp>
 
-#include "eckit/config/LocalConfiguration.h"
 #include "eckit/mpi/Comm.h"
 
 #include "atlas/field.h"
@@ -63,19 +62,6 @@ namespace ijedi
     const GeometryBase &geometryImpl() const { return *geometryImpl_; }
 
    private:
-    // Outputs of GeometryBase::create, built before mist::Geometry needs the level order and count.
-    struct ModelGeometry
-    {
-      std::string type;
-      std::shared_ptr<GeometryBase> impl;
-      eckit::LocalConfiguration modelData;
-      atlas::FunctionSpace functionspace;
-      atlas::FieldSet fields;
-      bool levelsAreTopDown = false;
-      int numberLevels = 0;
-    };
-    static ModelGeometry createModelGeometry(const eckit::Configuration &,
-                                             const eckit::mpi::Comm &);
     Geometry(const eckit::mpi::Comm &, ModelGeometry);
 
     Geometry &operator=(const Geometry &);
