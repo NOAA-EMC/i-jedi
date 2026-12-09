@@ -162,7 +162,7 @@ namespace ijedi {
 
   State &State::operator+=(const Increment &dx)
   {
-    mist::Fields::operator+=(dx);
+    addIncrementFields(dx);
 
     // Ensure pressure variables are consistent across the final state
     // ---------------------------------------------------------------
