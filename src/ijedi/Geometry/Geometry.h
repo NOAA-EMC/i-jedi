@@ -49,6 +49,9 @@ namespace ijedi
     // This might need to change with mist.
     const int &numLevels() const { return numberLevels_; }
 
+    // Geometry type from the configuration (e.g. fv3, mpas, mom6)
+    const std::string &type() const { return type_; }
+
     // Function to access field metadata
     const FieldsMetadata &getFieldMetadata() const { return *fieldsMeta_; }
 
@@ -57,11 +60,6 @@ namespace ijedi
     // GeometryBase::addModelVaderIngredients (default no-op).
     void addVaderIngredients(atlas::FieldSet &fset) const
       { geometryImpl_->addModelVaderIngredients(fields(), fset, numberLevels_); }
-
-    // Model-specific adjustments of a state after an increment was added to it, via the
-    // per-model hook GeometryBase::adjustStateAfterIncrement (default no-op).
-    void adjustStateAfterIncrement(atlas::FieldSet &state, const atlas::FieldSet &dx) const
-      { geometryImpl_->adjustStateAfterIncrement(state, dx, *fieldsMeta_); }
 
     // Model-specific implementation, for model IO that needs more than the
     // generic fieldset (e.g. the MOM6 structured decomposition).

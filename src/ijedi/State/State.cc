@@ -13,6 +13,7 @@
 #include "eckit/exception/Exceptions.h"
 #include "ijedi/Geometry/Geometry.h"
 #include "ijedi/Increment/Increment.h"
+#include "ijedi/State/StateAdjustments.h"
 #include "ijedi/Utilities/PrintHelper.h"
 #include "mist/utils/Geometry.h"
 #include "oops/base/Variables.h"
@@ -160,10 +161,10 @@ namespace ijedi {
     // Model-specific adjustments, with the increment on this state's grid
     if (mist::isGridUidEqual(geometryData().functionSpace(), dx.geometryData().functionSpace()))
     {
-      geom_.adjustStateAfterIncrement(fieldSet(), dx.fieldSet());
+      adjustStateAfterIncrement(geom_, fieldSet(), dx.fieldSet());
     } else {
       const Increment dxHere(geom_, dx);
-      geom_.adjustStateAfterIncrement(fieldSet(), dxHere.fieldSet());
+      adjustStateAfterIncrement(geom_, fieldSet(), dxHere.fieldSet());
     }
     return *this;
   }
