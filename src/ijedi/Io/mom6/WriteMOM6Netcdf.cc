@@ -23,6 +23,7 @@
 #include "oops/util/Logger.h"
 
 #include "ijedi/Geometry/mom6/GeometryMOM6.h"
+#include "ijedi/Io/utils/GridIndex.h"
 
 namespace ijedi {
 
@@ -168,12 +169,12 @@ void writeMOM6Netcdf(const std::string & filepath,
   // the global-index field so we know where each gathered node sits on the
   // full structured grid.
   //
-  // Convention: global_index = jG * ni + iG + 1  (1-based)
+  // Convention: grid index = jG * ni + iG + 1  (1-based), see GridIndex.h.
+  // The atlas global index is contiguous over the active points instead.
 
   // 1a. Build a local field holding each node's global index as double,
   //     then gather it to root.
-  auto localGidx = atlas::array::make_view<atlas::gidx_t, 1>(
-      fs.nodes().global_index());
+  auto localGidx = atlas::array::make_view<atlas::gidx_t, 1>(gridIndex(fs));
   atlas::Field gidxField = fs.createField<double>(
       atlas::option::name("__gidx") | atlas::option::levels(1));
   {
@@ -334,8 +335,8 @@ void writeMOM6Netcdf(const std::string & filepath,
       const int nLevels = static_cast<int>(gf.shape(1));
 
       // The gathered field has nActiveGlobal entries (ocean+fringe only).
-      // Use the gathered global_index to place each value on the full grid.
-      //   global_index = jG * ni + iG + 1  →  flatIdx = global_index - 1
+      // Use the gathered grid index to place each value on the full grid.
+      //   grid index = jG * ni + iG + 1  →  flatIdx = grid index - 1
       if (nLevels > 1) {
         const size_t nHoriz = static_cast<size_t>(nj) * ni;
         std::vector<double> buf(static_cast<size_t>(nz) * nHoriz, 0.0);
