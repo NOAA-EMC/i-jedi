@@ -83,6 +83,10 @@ list(APPEND ijedi_src_files
   LinearVariableChange/LinearVariableChange.cc
   LinearVariableChange/LinearVariableChange.h
 
+  # Model data (vader cookbook and constants)
+  ModelData/ModelData.cc
+  ModelData/ModelData.h
+
   # Model and LinearModel (persistence and identity)
   Model/Model.h
   LinearModel/LinearModel.h
