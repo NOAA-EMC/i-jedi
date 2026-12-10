@@ -74,6 +74,8 @@ list(APPEND ijedi_src_files
   VariableChange/SeaSurfaceSalinity_A.cc
   VariableChange/SeaSurfaceTemperature.h
   VariableChange/SeaSurfaceTemperature_A.cc
+  VariableChange/SurfaceSeaWaterVelocity.h
+  VariableChange/SurfaceSeaWaterVelocity_A.cc
   VariableChange/VaderCookbook.cc
   VariableChange/VaderCookbook.h
   VariableChange/VariableChange.cc
