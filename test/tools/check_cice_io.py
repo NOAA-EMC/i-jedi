@@ -10,6 +10,8 @@ ijedi_state_mom6_cice_history tests):
                                    qice001.., sice001.., qsno001, iceumask), copied to
                                    cice6_restart_write_test.nc before the write
   cice6_restart_write_test.nc      restart written by the cice io (update mode)
+  cice6_restart_indexed_write_test.nc  the same, written by the mom6 io with indexed field io
+                                   names (ijedi_state_mom6_indexed)
   mom6_cice_history_write_test.nc  state read with "thickness from volume", written by the
                                    mom6 io
   soca_gridspec.72x35x25.nc        latitudes
@@ -48,9 +50,10 @@ WRITTEN_CATEGORIES.update({f"{q}{layer:03d}": (2,) for q in ("qice", "sice")
                            for layer in range(1, 8)})
 
 
-def check_restart(datadir):
+def check_restart(datadir, written_name):
     template = os.path.join(datadir, "cice6_restart.nc")
-    written = os.path.join(datadir, "cice6_restart_write_test.nc")
+    written = os.path.join(datadir, written_name)
+    print(f" {written_name}:")
     ok = True
     for name, categories in WRITTEN_CATEGORIES.items():
         before = read(template, name)
@@ -94,7 +97,9 @@ def main():
         print(__doc__)
         sys.exit(2)
     datadir = sys.argv[1]
-    ok = check_restart(datadir)
+    ok = check_restart(datadir, "cice6_restart_write_test.nc")
+    # the same restart written by the mom6 io with indexed field io names
+    ok = check_restart(datadir, "cice6_restart_indexed_write_test.nc") and ok
     ok = check_history(datadir) and ok
     print("PASSED" if ok else "FAILED")
     sys.exit(0 if ok else 1)

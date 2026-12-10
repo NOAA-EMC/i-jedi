@@ -1,3 +1,7 @@
+#include <netcdf.h>
+
+#include <algorithm>
+#include <map>
 #include <ostream>
 #include <string>
 #include <vector>
@@ -19,6 +23,8 @@
 #include "ijedi/Io/mom6/VelocityStagger.h"
 #include "ijedi/Io/mom6/WriteMOM6Netcdf.h"
 #include "ijedi/Io/utils/GridIndex.h"
+#include "ijedi/Io/utils/IndexedFieldNames.h"
+#include "ijedi/Io/utils/UpdateNetcdf.h"
 
 namespace ijedi
 {
@@ -85,6 +91,139 @@ namespace ijedi
       }
       return info;
     }
+
+    // ---------------------------------------------------------------------------------------------
+    // Indexed fields (see IndexedFieldNames.h): field f of x is slice index-1 along the index
+    // dimension of the file variable(s) fileVars (one per level)
+    struct IndexedField {
+      int field;
+      IndexedFieldName name;
+    };
+
+    std::vector<IndexedField> findIndexedFields(const atlas::FieldSet & x,
+                                                const eckit::Configuration & fileionames) {
+      std::vector<IndexedField> found;
+      for (int f = 0; f < x.size(); ++f) {
+        IndexedField idx{f, {}};
+        if (resolveIndexedFieldName(fileionames, x.field(f).name(), x.field(f).shape(1),
+                                    idx.name)) {
+          found.push_back(idx);
+        }
+      }
+      return found;
+    }
+
+    // Where the file variables of the indexed fields are: per variable, the first of the files
+    // that holds it (-1: none; files that do not exist are skipped), with, per file, the length
+    // of its index dimension and the names of its y and x dimensions. Rank 0 inquires, then
+    // broadcasts; all ranks throw together if a variable is missing (when required) or an index
+    // is out of range.
+    struct IndexedLayout {
+      std::vector<std::string> vars;   // unique file variables
+      std::vector<int> fileOfVar;      // per variable: index in the file list, or -1
+      std::vector<int> nIndex;         // per file: length of the index dimension (0: none)
+      std::vector<int> yDim, xDim;     // per file: position in the candidate lists below
+    };
+    const std::vector<std::string> & yDimCandidates() {
+      static const std::vector<std::string> c = {"lath", "yh", "yaxis_1", "ny", "nj"};
+      return c;
+    }
+    const std::vector<std::string> & xDimCandidates() {
+      static const std::vector<std::string> c = {"lonh", "xh", "xaxis_1", "nx", "ni"};
+      return c;
+    }
+
+    IndexedLayout locateIndexedFields(const std::vector<IndexedField> & fields,
+                                      const std::vector<std::string> & files,
+                                      const std::string & indexDim, bool requireAll,
+                                      const eckit::mpi::Comm & comm) {
+      IndexedLayout lay;
+      std::map<std::string, int> maxIndex;
+      for (const auto & f : fields) {
+        for (const auto & v : f.name.fileVars) {
+          if (!maxIndex.count(v)) {
+            lay.vars.push_back(v);
+            maxIndex[v] = 0;
+          }
+          maxIndex[v] = std::max(maxIndex[v], f.name.index);
+        }
+      }
+      const int nv = lay.vars.size(), nf = files.size();
+      lay.fileOfVar.assign(nv, -1);
+      lay.nIndex.assign(nf, 0);
+      lay.yDim.assign(nf, -1);
+      lay.xDim.assign(nf, -1);
+      std::string error;
+      if (comm.rank() == 0) {
+        for (int i = 0; i < nf; ++i) {
+          int ncid = -1;
+          if (nc_open(files[i].c_str(), NC_NOWRITE, &ncid) != NC_NOERR) continue;
+          int dimid = -1;
+          size_t len = 0;
+          if (nc_inq_dimid(ncid, indexDim.c_str(), &dimid) == NC_NOERR
+              && nc_inq_dimlen(ncid, dimid, &len) == NC_NOERR) lay.nIndex[i] = len;
+          for (size_t c = 0; c < yDimCandidates().size(); ++c) {
+            if (lay.yDim[i] < 0 && nc_inq_dimid(ncid, yDimCandidates()[c].c_str(), &dimid)
+                == NC_NOERR) lay.yDim[i] = c;
+            if (lay.xDim[i] < 0 && nc_inq_dimid(ncid, xDimCandidates()[c].c_str(), &dimid)
+                == NC_NOERR) lay.xDim[i] = c;
+          }
+          for (int v = 0; v < nv; ++v) {
+            int varid = -1;
+            if (lay.fileOfVar[v] < 0 && nc_inq_varid(ncid, lay.vars[v].c_str(), &varid)
+                == NC_NOERR) lay.fileOfVar[v] = i;
+          }
+          nc_close(ncid);
+        }
+        for (int v = 0; v < nv && error.empty(); ++v) {
+          const int i = lay.fileOfVar[v];
+          if (i < 0) {
+            if (requireAll) error = "no variable " + lay.vars[v] + " in the files";
+            continue;
+          }
+          if (lay.nIndex[i] < maxIndex[lay.vars[v]]) {
+            error = files[i] + ": " + lay.vars[v] + " needs index " +
+                    std::to_string(maxIndex[lay.vars[v]]) + " of dimension " + indexDim +
+                    ", which has length " + std::to_string(lay.nIndex[i]);
+          } else if (lay.yDim[i] < 0 || lay.xDim[i] < 0) {
+            error = files[i] + ": no horizontal dimensions";
+          }
+        }
+      }
+      int failed = error.empty() ? 0 : 1;
+      comm.broadcast(failed, 0);
+      if (failed) {
+        throw eckit::UserError("IoMOM6 (indexed field io names): " + (comm.rank() == 0 ? error
+                               : std::string("check failed on rank 0")), Here());
+      }
+      comm.broadcast(lay.fileOfVar.begin(), lay.fileOfVar.end(), 0);
+      comm.broadcast(lay.nIndex.begin(), lay.nIndex.end(), 0);
+      comm.broadcast(lay.yDim.begin(), lay.yDim.end(), 0);
+      comm.broadcast(lay.xDim.begin(), lay.xDim.end(), 0);
+      return lay;
+    }
+
+    // The file variables of file i, each a field with one level per index
+    atlas::FieldSet readIndexedVariables(const IndexedLayout & lay, int i,
+                                         const std::vector<std::string> & files,
+                                         const std::string & indexDim,
+                                         const atlas::FunctionSpace & functionSpace,
+                                         const GeometryMOM6 & geom) {
+      const atlas::functionspace::NodeColumns fs(functionSpace);
+      atlas::FieldSet vfs;
+      std::vector<std::string> names;
+      for (size_t v = 0; v < lay.vars.size(); ++v) {
+        if (lay.fileOfVar[v] != i) continue;
+        vfs.add(fs.createField<double>(atlas::option::name(lay.vars[v])
+                                       | atlas::option::levels(lay.nIndex[i])));
+        names.push_back(lay.vars[v]);
+      }
+      if (vfs.size() > 0) {
+        readMOM6NetcdfBlocks({files[i]}, vfs, names, std::vector<double>(names.size(), 0.0),
+                             geom, {indexDim});
+      }
+      return vfs;
+    }
   }  // namespace
 
   // -------------------------------------------------------------------------------------------------
@@ -117,6 +256,8 @@ namespace ijedi
     if (params.thickness_from_volume.value())
       thicknessFromVolume_ = *params.thickness_from_volume.value();
 
+    if (params.index_dimension.value()) indexDimension_ = *params.index_dimension.value();
+
     oops::Log::trace() << classname() << " constructor done" << std::endl;
   }
 
@@ -127,14 +268,21 @@ namespace ijedi
     util::Timer timer(classname(), "read state");
     oops::Log::trace() << classname() << " read state starting" << std::endl;
 
+    // Indexed fields (see IndexedFieldNames.h) are read after the others
+    const std::vector<IndexedField> indexed = findIndexedFields(x, fileionames);
+    std::vector<bool> isIndexed(x.size(), false);
+    for (const auto & f : indexed) isIndexed[f.field] = true;
+
     // Resolve variable names and scalings for all fields ("thickness from volume" fields are
     // read from their volume variable)
     std::vector<std::string> fileVarNames;
     std::vector<double> scalings;
-    for (const auto & field : x) {
-      const std::string jediName = field.name();
+    for (int f = 0; f < x.size(); ++f) {
+      const std::string jediName = x.field(f).name();
       const auto volume = thicknessFromVolume_.find(jediName);
-      if (volume != thicknessFromVolume_.end()) {
+      if (isIndexed[f]) {
+        fileVarNames.push_back("");
+      } else if (volume != thicknessFromVolume_.end()) {
         fileVarNames.push_back(volume->second);
       } else {
         fileVarNames.push_back(fileionames.has(jediName)
@@ -155,6 +303,37 @@ namespace ijedi
       readMOM6Netcdf(readFilepaths_, x, fileVarNames, scalings, geom_.getComm(), &velGrid);
     } else {
       readMOM6Netcdf(readFilepaths_, x, fileVarNames, scalings, geom_.getComm());
+    }
+
+    // Indexed fields: each task reads its block of the file variables (one level per index),
+    // then level l of a field is slice index-1 of its variable of level l
+    if (!indexed.empty()) {
+      if (mom6Geom == nullptr)
+        throw eckit::UserError(classname() + ": indexed field io names need a MOM6 geometry",
+                               Here());
+      if (indexDimension_.empty())
+        throw eckit::UserError(classname() + ": indexed field io names need \"index dimension\"",
+                               Here());
+      const IndexedLayout lay = locateIndexedFields(indexed, readFilepaths_, indexDimension_,
+                                                    true, geom_.getComm());
+      std::map<std::string, atlas::Field> vars;
+      for (size_t i = 0; i < readFilepaths_.size(); ++i) {
+        const atlas::FieldSet vfs = readIndexedVariables(lay, i, readFilepaths_, indexDimension_,
+                                                         x.field(0).functionspace(), *mom6Geom);
+        for (const auto & v : vfs) vars[v.name()] = v;
+      }
+      for (const auto & f : indexed) {
+        auto view = atlas::array::make_view<double, 2>(x.field(f.field));
+        const double scale = scalings[f.field];
+        for (size_t l = 0; l < f.name.fileVars.size(); ++l) {
+          const auto vview = atlas::array::make_view<const double, 2>(
+            vars.at(f.name.fileVars[l]));
+          for (atlas::idx_t n = 0; n < view.shape(0); ++n) {
+            view(n, l) = vview(n, f.name.index - 1);
+            if (scale != 0.0) view(n, l) *= scale;
+          }
+        }
+      }
     }
 
     // Apply boundary conditions to masked (land) cells: nearest-neighbour
@@ -203,17 +382,60 @@ namespace ijedi
     const int nj = modelData.getInt("nj");
     const int nz = modelData.getInt("nz");
 
-    // Resolve variable names for all fields
+    // Indexed fields (see IndexedFieldNames.h) update, in place, the existing file (ocean, ice
+    // or fix) that holds their variables, so that the indexes and variables JEDI does not hold
+    // keep their values; this is done first, as the ocean file may be created below
+    const auto * mom6Geom = dynamic_cast<const GeometryMOM6 *>(&geom_.geometryImpl());
+    const std::vector<IndexedField> indexed = findIndexedFields(x, fileionames);
+    std::vector<bool> isIndexed(x.size(), false);
+    for (const auto & f : indexed) isIndexed[f.field] = true;
+    if (!indexed.empty()) {
+      if (mom6Geom == nullptr)
+        throw eckit::UserError(classname() + ": indexed field io names need a MOM6 geometry",
+                               Here());
+      if (indexDimension_.empty())
+        throw eckit::UserError(classname() + ": indexed field io names need \"index dimension\"",
+                               Here());
+      const IndexedLayout lay = locateIndexedFields(indexed, readFilepaths_, indexDimension_,
+                                                    true, geom_.getComm());
+      for (size_t i = 0; i < readFilepaths_.size(); ++i) {
+        atlas::FieldSet vfs = readIndexedVariables(lay, i, readFilepaths_, indexDimension_,
+                                                   x.field(0).functionspace(), *mom6Geom);
+        if (vfs.size() == 0) continue;
+        for (const auto & f : indexed) {
+          const auto view = atlas::array::make_view<const double, 2>(x.field(f.field));
+          for (size_t l = 0; l < f.name.fileVars.size(); ++l) {
+            if (!vfs.has(f.name.fileVars[l])) continue;
+            auto vview = atlas::array::make_view<double, 2>(vfs.field(f.name.fileVars[l]));
+            for (atlas::idx_t n = 0; n < view.shape(0); ++n)
+              vview(n, f.name.index - 1) = view(n, l);
+          }
+        }
+        std::vector<std::string> names;
+        for (const auto & v : vfs) names.push_back(v.name());
+        updateNetcdf(readFilepaths_[i], vfs, names,
+                     NetcdfLayout{{yDimCandidates()[lay.yDim[i]], xDimCandidates()[lay.xDim[i]]},
+                                  {indexDimension_}},
+                     geom_.getComm());
+      }
+    }
+
+    // Resolve variable names for the other fields
     std::vector<std::string> fileVarNames;
-    for (const auto & field : x) {
-      const std::string jediName = field.name();
-      fileVarNames.push_back(fileionames.has(jediName)
+    bool anyPlain = false;
+    for (int f = 0; f < x.size(); ++f) {
+      const std::string jediName = x.field(f).name();
+      fileVarNames.push_back(!isIndexed[f] && fileionames.has(jediName)
                              ? fileionames.getString(jediName) : "");
+      anyPlain = anyPlain || !isIndexed[f];
+    }
+    if (!anyPlain) {
+      oops::Log::trace() << classname() << " write state done" << std::endl;
+      return;
     }
 
     // Delegate to the NetCDF writer.  On a MOM6 geometry every task writes its
     // own MOM6 block (parallel NetCDF-4); otherwise root gathers and writes.
-    const auto * mom6Geom = dynamic_cast<const GeometryMOM6 *>(&geom_.geometryImpl());
     if (mom6Geom != nullptr) {
       writeMOM6NetcdfBlocks(writeFilepath_, x, fileVarNames, nz, *mom6Geom, nativeVelocity_);
     } else if (nativeVelocity_ && hasVelocity(x)) {
@@ -230,6 +452,7 @@ namespace ijedi
   void IoMOM6::print(std::ostream &os) const
   {
     os << classname() << " Io for MOM6 ocean, sea ice, and fix files";
+    if (!indexDimension_.empty()) os << " (index dimension " << indexDimension_ << ")";
   }
   // -------------------------------------------------------------------------------------------------
 }  // namespace ijedi
