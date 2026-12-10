@@ -1,0 +1,32 @@
+Initial state: 
+  Valid time: 2020-12-15T00:00:00Z, nFields = 6
+sea_ice_area_fraction           : Min=0.0000000000e+00, Max=0.0000000000e+00, RMS=0.0000000000e+00
+sea_ice_thickness               : Min=0.0000000000e+00, Max=0.0000000000e+00, RMS=0.0000000000e+00
+sea_ice_snow_thickness          : Min=0.0000000000e+00, Max=0.0000000000e+00, RMS=0.0000000000e+00
+sea_water_salinity              : Min=0.0000000000e+00, Max=3.4919769654e+01, RMS=3.3507406347e+01
+sea_water_potential_temperature : Min=0.0000000000e+00, Max=2.8042810076e+01, RMS=1.4413817622e+01
+sea_surface_height_above_geoid  : Min=-9.7629600712e-02, Max=9.9900147104e-02, RMS=6.8163940511e-02
+Writing State:
+  Valid time: 2020-12-15T00:00:00Z, nFields = 6
+sea_ice_area_fraction           : Min=0.0000000000e+00, Max=0.0000000000e+00, RMS=0.0000000000e+00
+sea_ice_thickness               : Min=0.0000000000e+00, Max=0.0000000000e+00, RMS=0.0000000000e+00
+sea_ice_snow_thickness          : Min=0.0000000000e+00, Max=0.0000000000e+00, RMS=0.0000000000e+00
+sea_water_salinity              : Min=0.0000000000e+00, Max=3.4919769654e+01, RMS=3.3507406347e+01
+sea_water_potential_temperature : Min=0.0000000000e+00, Max=2.8042810076e+01, RMS=1.4413817622e+01
+sea_surface_height_above_geoid  : Min=-9.7629600712e-02, Max=9.9900147104e-02, RMS=6.8163940511e-02
+Writing State:
+  Valid time: 2020-12-15T06:00:00Z, nFields = 6
+sea_ice_area_fraction           : Min=0.0000000000e+00, Max=0.0000000000e+00, RMS=0.0000000000e+00
+sea_ice_thickness               : Min=0.0000000000e+00, Max=0.0000000000e+00, RMS=0.0000000000e+00
+sea_ice_snow_thickness          : Min=0.0000000000e+00, Max=0.0000000000e+00, RMS=0.0000000000e+00
+sea_water_salinity              : Min=0.0000000000e+00, Max=3.4919769654e+01, RMS=3.3507406347e+01
+sea_water_potential_temperature : Min=0.0000000000e+00, Max=2.8042810076e+01, RMS=1.4413817622e+01
+sea_surface_height_above_geoid  : Min=-9.7629600712e-02, Max=9.9900147104e-02, RMS=6.8163940511e-02
+Final state: 
+  Valid time: 2020-12-15T06:00:00Z, nFields = 6
+sea_ice_area_fraction           : Min=0.0000000000e+00, Max=0.0000000000e+00, RMS=0.0000000000e+00
+sea_ice_thickness               : Min=0.0000000000e+00, Max=0.0000000000e+00, RMS=0.0000000000e+00
+sea_ice_snow_thickness          : Min=0.0000000000e+00, Max=0.0000000000e+00, RMS=0.0000000000e+00
+sea_water_salinity              : Min=0.0000000000e+00, Max=3.4919769654e+01, RMS=3.3507406347e+01
+sea_water_potential_temperature : Min=0.0000000000e+00, Max=2.8042810076e+01, RMS=1.4413817622e+01
+sea_surface_height_above_geoid  : Min=-9.7629600712e-02, Max=9.9900147104e-02, RMS=6.8163940511e-02

@@ -6,7 +6,6 @@
 #include "ijedi/Increment/Increment.h"
 #include "ijedi/LinearModel/LinearModel.h"
 #include "ijedi/LinearVariableChange/LinearVariableChange.h"
-#include "ijedi/Model/Model.h"
 #include "ijedi/ModelData/ModelData.h"
 #include "ijedi/State/State.h"
 #include "ijedi/VariableChange/VariableChange.h"
@@ -37,7 +36,6 @@ namespace ijedi
     typedef ijedi::ModelData                 ModelData;
     typedef ijedi::VariableChange            VariableChange;
     typedef ijedi::LinearVariableChange      LinearVariableChange;
-    typedef ijedi::Model                     Model;
     typedef ijedi::LinearModel               LinearModel;
     typedef mist::ErrorCovariance            Covariance;
     typedef mist::ModelAuxControl            ModelAuxControl;
@@ -46,7 +44,7 @@ namespace ijedi
     typedef oops::UnstructuredInterpolator   LocalInterpolator;
     typedef ufo::ObsLocalization<mist::GeometryIterator> ObsLocalization;
 
-    static void registerModels() {}
+    static void registerModels();
     static void registerNorms() {}
   };
 
@@ -65,7 +63,6 @@ namespace ijedi
     typedef ijedi::ModelData                 ModelData;
     typedef ijedi::VariableChange            VariableChange;
     typedef ijedi::LinearVariableChange      LinearVariableChange;
-    typedef ijedi::Model                     Model;
     typedef ijedi::LinearModel               LinearModel;
     typedef mist::ErrorCovariance            Covariance;
     typedef mist::ModelAuxControl            ModelAuxControl;
@@ -74,7 +71,7 @@ namespace ijedi
     typedef oops::UnstructuredInterpolator   LocalInterpolator;
     typedef ufo::ObsLocalization<mist::GeometryIterator> ObsLocalization;
 
-    static void registerModels() {}
+    static void registerModels();
     static void registerNorms() {}
   };
 
@@ -90,7 +87,6 @@ namespace ijedi
     typedef ijedi::ModelData                 ModelData;
     typedef ijedi::VariableChange            VariableChange;
     typedef ijedi::LinearVariableChange      LinearVariableChange;
-    typedef ijedi::Model                     Model;
     typedef ijedi::LinearModel               LinearModel;
     typedef mist::ErrorCovariance            Covariance;
     typedef mist::ModelAuxControl            ModelAuxControl;
@@ -99,7 +95,7 @@ namespace ijedi
     typedef oops::UnstructuredInterpolator   LocalInterpolator;
     typedef ufo::ObsLocalization<mist::GeometryIterator> ObsLocalization;
 
-    static void registerModels() {}
+    static void registerModels();
     static void registerNorms() {}
   };
 

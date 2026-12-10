@@ -88,7 +88,8 @@ list(APPEND ijedi_src_files
   ModelData/ModelData.h
 
   # Model and LinearModel (persistence and identity)
-  Model/Model.h
+  Model/Persistence/ModelPersistence.cc
+  Model/Persistence/ModelPersistence.h
   LinearModel/LinearModel.h
 
   # Utilities
@@ -99,6 +100,9 @@ list(APPEND ijedi_src_files
   Utilities/ijedi_netcdf_utils_mod.F90
   Utilities/PrintHelper.cc
   Utilities/PrintHelper.h
+
+  # Model registration
+  Traits.cc
 )
 
 # ###############################################################################

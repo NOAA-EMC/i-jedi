@@ -257,6 +257,13 @@ ecbuild_add_test( TARGET  ijedi_dirac_fv3_interp_gauss
                   TEST_DEPENDS ijedi_setup_fv3_testdata)
 
 # Convert state tests
+ecbuild_add_test( TARGET  ijedi_forecast_mom6_persistence
+                  MPI     1
+                  OMP     1
+                  COMMAND $<TARGET_FILE:ijedi.x>
+                  ARGS    forecast ${CMAKE_CURRENT_SOURCE_DIR}/testinput/tier1_integration_forecast-mom6_persistence.yaml
+                  TEST_DEPENDS ijedi_setup_mom6_testdata)
+
 ecbuild_add_test( TARGET  ijedi_convertstate_mom6_to_mom6
                   MPI     1
                   OMP     1

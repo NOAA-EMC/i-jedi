@@ -1,0 +1,61 @@
+# Persistence forecast on the MOM6 geometry: exercises the i-jedi model factory
+# (model registered by ijedi::Traits::registerModels, selected by "name").
+forecast length: PT6H
+
+geometry:
+  geometry_type: mom6
+  ocean_hgrid: data_generated/mom6/ocean_hgrid.nc
+  ocean_topog: data_generated/mom6/ocean_topog.nc
+  vertical geometry from: data_generated/mom6/MOM.res.nc
+  coarsen factor: 1
+  MOM_input:
+    NIGLOBAL: 72
+    NJGLOBAL: 35
+    NZ: 25
+    LAYOUT: [1, 1]
+    MINIMUM_DEPTH: 0.5
+
+initial condition:
+  date: 2020-12-15T00:00:00Z
+  state variables:
+  - sea_ice_area_fraction
+  - sea_ice_thickness
+  - sea_ice_snow_thickness
+  - sea_water_salinity
+  - sea_water_potential_temperature
+  - sea_surface_height_above_geoid
+  io:
+    filetype: mom6
+    datapath: data_generated/mom6
+    ocn_file: MOM.res.nc
+    field io names:
+      sea_ice_area_fraction: frazil
+      sea_ice_thickness: hisnow
+      sea_ice_snow_thickness: snow_hisnow
+      sea_water_salinity: Salt
+      sea_water_potential_temperature: Temp
+      sea_surface_height_above_geoid: ave_ssh
+
+model:
+  name: Persistence
+  time step: PT1H
+
+output:
+  frequency: PT6H
+  io:
+    filetype: mom6
+    datapath: data_generated/mom6
+    ocn_file: forecast_persistence_output.nc
+    field io names:
+      sea_ice_area_fraction: frazil
+      sea_ice_thickness: hisnow
+      sea_ice_snow_thickness: snow_hisnow
+      sea_water_salinity: Salt
+      sea_water_potential_temperature: Temp
+      sea_surface_height_above_geoid: ave_ssh
+
+prints:
+  frequency: PT3H
+
+test:
+  reference filename: testref/forecast-mom6-persistence.test
