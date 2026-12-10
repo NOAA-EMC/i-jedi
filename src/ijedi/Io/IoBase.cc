@@ -3,6 +3,7 @@
 
 #include "ijedi/Geometry/Geometry.h"
 #include "ijedi/Io/IoBase.h"
+#include "ijedi/Io/utils/IndexedFieldNames.h"
 
 #include "oops/util/abor1_cpp.h"
 #include "oops/util/Logger.h"
@@ -105,7 +106,16 @@ namespace ijedi
     {
       const std::string msg = "The \"field io names\" configuration contains \"" + key +
                               "\", which is not part of the field metadata.";
-      ASSERT_MSG(validNames.find(key) != validNames.end(), msg);
+      if (isIndexedPattern(key)) {
+        // An indexed pattern (see IndexedFieldNames.h) must match some field of the metadata
+        bool matched = false;
+        int index = 0;
+        for (const std::string &name : fmdLongNames)
+          matched = matched || matchIndexedPattern(key, name, index);
+        ASSERT_MSG(matched, msg);
+      } else {
+        ASSERT_MSG(validNames.find(key) != validNames.end(), msg);
+      }
     }
     for (const std::string &key : fieldIoScalingKeys)
     {

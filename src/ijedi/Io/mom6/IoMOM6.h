@@ -43,6 +43,11 @@ namespace ijedi
                                                   "fix fields file name",
                                                   this};
 
+    // File dimension indexed by "%k%" in indexed "field io names" (see IndexedFieldNames.h),
+    // e.g. ncat for the per-category fields of a CICE restart given as ice_file
+    oops::OptionalParameter<std::string> index_dimension{"index dimension",
+        "file dimension of the %k% index of the indexed field io names", this};
+
     // Layout of written velocities: "tracer" (eastward/northward at h-points)
     // or "native" (grid-relative on the MOM6 C-grid, e.g. for an IAU increment).
     // Reading auto-detects the layout from the file dimensions.
@@ -82,6 +87,7 @@ namespace ijedi
     void divideVolumesByIceFraction(atlas::FieldSet &) const;
 
     const Geometry & geom_;
+    std::string indexDimension_;              // "index dimension" (empty if not set)
     std::vector<std::string> readFilepaths_;  // ordered: ocn, ice, fix
     std::string writeFilepath_;               // ocean file for write
     bool nativeVelocity_ = false;             // write velocities on the C-grid
