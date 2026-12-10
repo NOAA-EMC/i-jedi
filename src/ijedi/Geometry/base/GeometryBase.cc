@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <memory>
+#include <sstream>
 #include <string>
 
 #include "eckit/config/Configuration.h"
@@ -18,6 +19,24 @@
 
 namespace ijedi
 {
+  ModelGeometry GeometryBase::create(const eckit::Configuration &geomConf,
+                                     const eckit::mpi::Comm &comm)
+  {
+    // Check the type
+    if (!geomConf.has("geometry_type"))
+    {
+      // Abort
+      std::stringstream errorMsg;
+      errorMsg << "Geometry type (geometry_type) not specified in configuration.";
+      throw eckit::BadValue(errorMsg.str(), Here());
+    }
+
+    ModelGeometry geom;
+    geom.impl = create(geomConf, comm, geom.modelData, geom.functionspace, geom.fields,
+                       geom.levelsAreTopDown, geom.numberLevels);
+    return geom;
+  }
+
   std::shared_ptr<GeometryBase> GeometryBase::create(const eckit::Configuration &geomConf,
                                                      const eckit::mpi::Comm &comm,
                                                      eckit::LocalConfiguration &geomVars,
