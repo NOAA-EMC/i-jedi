@@ -20,6 +20,8 @@ state:
   - sea_water_salinity
   - sea_water_potential_temperature
   - sea_surface_height_above_geoid
+  - eastward_sea_water_velocity
+  - northward_sea_water_velocity
   io:
     filetype: mom6
     datapath: data_generated/mom6
@@ -28,12 +30,12 @@ state:
       sea_water_potential_temperature: Temp
       sea_water_salinity: Salt
       sea_surface_height_above_geoid: ave_ssh
+      eastward_sea_water_velocity: u
+      northward_sea_water_velocity: v
 
+# No local vader cookbook: the default one provides sea_surface_temperature and the two
+# surface currents, as in the marine analysis.
 observations:
-  get values:
-    variable change:
-      vader cookbook:
-        sea_surface_temperature: [SeaSurfaceTemperature_A]
   observers:
   - obs space:
       name: SST
@@ -49,6 +51,31 @@ observations:
     obs operator:
       name: Identity
       observation alias file: data/obs/obsop_name_map.yml
+    # Same flow-dependent error as the ADT obs of the marine analysis: a decaying ramp in the
+    # background surface speed, read from the surface-current GeoVaLs. The test currents peak
+    # near 0.17 m/s, so the ramp bounds are scaled to that range.
+    obs filters:
+    - filter: Perform Action
+      filter variables:
+      - name: seaSurfaceTemperature
+      action:
+        name: assign error
+        error function:
+          name: ObsFunction/ObsErrorModelRamp
+          options:
+            save: true
+            xvar:
+              name: ObsFunction/Arithmetic
+              options:
+                variables:
+                - GeoVaLs/surface_eastward_sea_water_velocity
+                - GeoVaLs/surface_northward_sea_water_velocity
+                exponents: [2, 2]
+                total exponent: 0.5
+            x0:   [0.05]
+            x1:   [0.15]
+            err0: [1.0]
+            err1: [0.3]
 
 #TODO: not passing in CI with the specified reference
 #test:
