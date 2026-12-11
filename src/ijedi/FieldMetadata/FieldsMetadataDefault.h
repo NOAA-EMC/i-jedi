@@ -1728,6 +1728,24 @@ namespace ijedi
     md.vtype = "magnitude";
     addFieldMetadata(fieldsmetadata, nlev, md);
 
+    md.longName = "surface_eastward_sea_water_velocity";
+    md.units = "ms-1";
+    md.kind = "double";
+    md.tracer = "false";
+    md.levels = "1";
+    md.vtype = "magnitude";
+    md.bctype = "zero";
+    addFieldMetadata(fieldsmetadata, nlev, md);
+
+    md.longName = "surface_northward_sea_water_velocity";
+    md.units = "ms-1";
+    md.kind = "double";
+    md.tracer = "false";
+    md.levels = "1";
+    md.vtype = "magnitude";
+    md.bctype = "zero";
+    addFieldMetadata(fieldsmetadata, nlev, md);
+
     md.longName = "surface_buoyancy_scale";
     md.units = "ms-2";
     md.kind = "double";

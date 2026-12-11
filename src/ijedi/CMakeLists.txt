@@ -74,6 +74,8 @@ list(APPEND ijedi_src_files
   VariableChange/SeaSurfaceSalinity_A.cc
   VariableChange/SeaSurfaceTemperature.h
   VariableChange/SeaSurfaceTemperature_A.cc
+  VariableChange/SurfaceSeaWaterVelocity.h
+  VariableChange/SurfaceSeaWaterVelocity_A.cc
   VariableChange/VaderCookbook.cc
   VariableChange/VaderCookbook.h
   VariableChange/VariableChange.cc
@@ -82,6 +84,10 @@ list(APPEND ijedi_src_files
   # Linear variable change
   LinearVariableChange/LinearVariableChange.cc
   LinearVariableChange/LinearVariableChange.h
+
+  # Model data (vader cookbook and constants)
+  ModelData/ModelData.cc
+  ModelData/ModelData.h
 
   # Model and LinearModel (persistence and identity)
   Model/Model.h

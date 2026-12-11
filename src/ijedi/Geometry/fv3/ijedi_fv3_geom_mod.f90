@@ -185,7 +185,7 @@ if (this_grid .ne. 1) call abor1_ftn("Geometry not ready for this_grid > 1")
 ! -----------------------------
 call geom_vars%set("npx", npx)
 call geom_vars%set("npy", npy)
-call geom_vars%set("nLevels", npz)
+call geom_vars%set("npz", npz)
 call geom_vars%set("isc", isc)
 call geom_vars%set("iec", iec)
 call geom_vars%set("jsc", jsc)
