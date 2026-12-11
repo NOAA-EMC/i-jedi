@@ -3,6 +3,8 @@
 
 #include "ijedi/Traits.h"
 
+#include "mist/utils/AtlasArrayAllocator.h"
+
 #include "oops/coupled/GetValuesCoupled.h"
 #include "oops/coupled/TraitCoupled.h"
 
@@ -45,6 +47,9 @@ int runApp(int argc, char **argv, const std::string appName)
 
 int main(int argc, char **argv)
 {
+  // Allocate atlas arrays with plain malloc; the default aligned allocations fragment the heap
+  mist::useMallocForAtlasArrays();
+
   // Check that the number of arguments is correct
   // ----------------------------------------------
   ASSERT_MSG(argc >= 2, "Usage: " + std::string(argv[0]) + " <app> <options>");
