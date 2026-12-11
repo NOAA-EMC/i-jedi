@@ -53,7 +53,7 @@ struct Fields {
                                                             {-0.5, 1.0, 3.0}}));
     state.add(makeField("air_temperature_at_2m", {{295.0}, {285.0}}));
     state.add(makeField("water_vapor_mixing_ratio_wrt_moist_air_at_2m", {{1e-3}, {2e-4}}));
-    state.add(makeField("eastward_wind_at_surface", {{1.0}, {-1.0}}));
+    state.add(makeField("eastward_wind_at_surface_adjacent_layer", {{1.0}, {-1.0}}));
 
     // rain_water is not incremented
     dx.add(makeField("water_vapor_mixing_ratio_wrt_moist_air", {{0.0, -1e-4, 1e-4},
@@ -94,8 +94,8 @@ CASE("stateAdjustments/fv3_near_surface_fields_get_lowest_level_increment_top_do
   // Top-down levels: the lowest level is the last one
   EXPECT(value(f.state, "air_temperature_at_2m", 0) == 295.0 + 1.5);
   EXPECT(value(f.state, "air_temperature_at_2m", 1) == 285.0 - 2.0);
-  EXPECT(value(f.state, "eastward_wind_at_surface", 0) == 1.0 + 0.25);
-  EXPECT(value(f.state, "eastward_wind_at_surface", 1) == -1.0 - 0.5);
+  EXPECT(value(f.state, "eastward_wind_at_surface_adjacent_layer", 0) == 1.0 + 0.25);
+  EXPECT(value(f.state, "eastward_wind_at_surface_adjacent_layer", 1) == -1.0 - 0.5);
   // 2m humidity kept non-negative
   EXPECT(value(f.state, "water_vapor_mixing_ratio_wrt_moist_air_at_2m", 0) == 1e-3 + 1e-4);
   EXPECT(value(f.state, "water_vapor_mixing_ratio_wrt_moist_air_at_2m", 1) == 0.0);
@@ -136,7 +136,7 @@ state adjustments:
   EXPECT(value(f.state, "water_vapor_mixing_ratio_wrt_moist_air", 0, 1) == 0.0);
   EXPECT(value(f.state, "air_temperature_at_2m", 0) == 295.0 + 1.5);
   // Not listed in the yaml rules: unchanged
-  EXPECT(value(f.state, "eastward_wind_at_surface", 0) == 1.0);
+  EXPECT(value(f.state, "eastward_wind_at_surface_adjacent_layer", 0) == 1.0);
 }
 
 CASE("stateAdjustments/yaml_rules_replace_defaults") {

@@ -35,8 +35,8 @@ StateAdjustmentRules rulesFV3() {
     {"air_temperature_at_2m", "air_temperature", false},
     {"water_vapor_mixing_ratio_wrt_moist_air_at_2m", "water_vapor_mixing_ratio_wrt_moist_air",
      true},
-    {"eastward_wind_at_surface", "eastward_wind", false},
-    {"northward_wind_at_surface", "northward_wind", false}};
+    {"eastward_wind_at_surface_adjacent_layer", "eastward_wind", false},
+    {"northward_wind_at_surface_adjacent_layer", "northward_wind", false}};
   return rules;
 }
 
