@@ -6,6 +6,7 @@
 #include "eckit/exception/Exceptions.h"
 #include "oops/util/Logger.h"
 #include "oops/util/Timer.h"
+#include "ijedi/FieldMetadata/FieldsMetadata.h"
 #include "ijedi/Geometry/Geometry.h"
 #include "ijedi/Io/fv3-restart/FV3RegionalRestart.h"
 #include "ijedi/Io/fv3-restart/FV3RegionalRestartUtils.h"
@@ -32,7 +33,7 @@ namespace ijedi
     {
       const std::string fieldName = field.name();
       activeFields.push_back(fieldName);
-      if (fv3regional::isTracer(fieldName))
+      if (isTracer(fieldName))
       {
         tracerFields.push_back(fieldName);
       }

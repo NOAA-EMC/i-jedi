@@ -38,6 +38,8 @@ list(APPEND ijedi_src_files
   # State
   State/State.cc
   State/State.h
+  State/StateAdjustments.cc
+  State/StateAdjustments.h
 
   # Increment
   Increment/Increment.cc

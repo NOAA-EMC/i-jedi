@@ -52,8 +52,6 @@ namespace fv3regional
   // Paths of the restart files, indexed by RestartFile
   std::vector<std::string> restartFilePaths(const IoFV3RestartParameters &params);
 
-  // Whether a multi-level field is a tracer of the FV3 model, which is in the tracer restart file
-  bool isTracer(const std::string &name);
   // Restart file of a field: same mapping as get_io_file in ijedi_fv3_restart_mod.f90
   int ioFile(const std::string &name, const int nlev);
   // Name of a field in the files, and the factor it is scaled by when read

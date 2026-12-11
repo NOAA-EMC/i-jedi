@@ -9,7 +9,6 @@
 #include <map>
 #include <numeric>
 #include <string>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -18,6 +17,7 @@
 #include "oops/util/abor1_cpp.h"
 #include "oops/util/Logger.h"
 
+#include "ijedi/FieldMetadata/FieldsMetadata.h"
 #include "ijedi/Geometry/Geometry.h"
 #include "ijedi/Io/fv3-restart/IoFV3Restart.h"
 
@@ -161,77 +161,6 @@ namespace
     std::vector<std::string> paths;
     for (const std::string &name : names) paths.push_back(params.datapath.value() + "/" + name);
     return paths;
-  }
-
-  bool isTracer(const std::string &name)
-  {
-    static const std::unordered_set<std::string> tracers = {
-      "aerosol_ice_number_concentration",
-      "aerosol_water_number_concentration",
-      "cloud_area_fraction_in_atmosphere_layer",
-      "cloud_droplet_number_concentration",
-      "cloud_ice_number_concentration",
-      "cloud_liquid_ice",
-      "cloud_liquid_water",
-      "convective_cloud_area_fraction",
-      "ech4",
-      "fraction_of_convective_cloud_that_is_ice",
-      "fraction_of_large_scale_cloud_that_is_ice",
-      "graupel",
-      "graupel_number_concentration",
-      "hail",
-      "hail_number_concentration",
-      "initial_mass_fraction_of_convective_cloud_condensate",
-      "initial_mass_fraction_of_large_scale_cloud_condensate",
-      "mass_fraction_of_convective_cloud_ice_water",
-      "mass_fraction_of_convective_cloud_liquid_water",
-      "mass_fraction_of_dust001_in_air",
-      "mass_fraction_of_dust002_in_air",
-      "mass_fraction_of_dust003_in_air",
-      "mass_fraction_of_dust004_in_air",
-      "mass_fraction_of_dust005_in_air",
-      "mass_fraction_of_hydrophilic_black_carbon_in_air",
-      "mass_fraction_of_hydrophilic_organic_carbon_in_air",
-      "mass_fraction_of_hydrophobic_black_carbon_in_air",
-      "mass_fraction_of_hydrophobic_organic_carbon_in_air",
-      "mass_fraction_of_large_scale_cloud_ice_water",
-      "mass_fraction_of_large_scale_cloud_liquid_water",
-      "mass_fraction_of_nitrate001_in_air",
-      "mass_fraction_of_nitrate002_in_air",
-      "mass_fraction_of_nitrate003_in_air",
-      "mass_fraction_of_sea_salt001_in_air",
-      "mass_fraction_of_sea_salt002_in_air",
-      "mass_fraction_of_sea_salt003_in_air",
-      "mass_fraction_of_sea_salt004_in_air",
-      "mass_fraction_of_sea_salt005_in_air",
-      "mass_fraction_of_so2_in_air",
-      "mass_fraction_of_sulfate_in_air",
-      "mole_fraction_of_ozone_in_air",
-      "odd_oxygen_mixing_ratio",
-      "ozone_mass_mixing_ratio",
-      "pm25ac",
-      "pm25at",
-      "pm25co",
-      "rain_number_concentration",
-      "rain_water",
-      "relative_humidity",
-      "saturation_water_vapor_mixing_ratio_wrt_moist_air",
-      "sgs_tke",
-      "snow_number_concentration",
-      "snow_water",
-      "volume_extinction_in_air_due_to_aerosol_particles_lambda1",
-      "volume_extinction_in_air_due_to_aerosol_particles_lambda2",
-      "volume_extinction_in_air_due_to_aerosol_particles_lambda3",
-      "volume_mixing_ratio_of_co",
-      "volume_mixing_ratio_of_hcho",
-      "volume_mixing_ratio_of_no",
-      "volume_mixing_ratio_of_no2",
-      "volume_mixing_ratio_of_o3",
-      "volume_mixing_ratio_of_oh",
-      "water_vapor_mixing_ratio_wrt_dry_air",
-      "water_vapor_mixing_ratio_wrt_moist_air",
-    };
-    return tracers.count(name) > 0;
   }
 
   int ioFile(const std::string &name, const int nlev)

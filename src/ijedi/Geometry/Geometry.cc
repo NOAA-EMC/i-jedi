@@ -66,6 +66,10 @@ namespace ijedi
       std::iota(verticalCoord_.begin(), verticalCoord_.end(), 0.0);
     }
 
+    // State adjustments after adding an increment: the defaults of the geometry type, or the
+    // optional "state adjustments" section
+    adjustmentRules_ = stateAdjustmentRules(type_, geomConf);
+
     // Build GeometryData
     geomData_.reset(new oops::GeometryData(functionspace_, fields_, levelsAreTopDown(), comm));
 

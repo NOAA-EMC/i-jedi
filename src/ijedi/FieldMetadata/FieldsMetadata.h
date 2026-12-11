@@ -36,6 +36,11 @@ namespace ijedi
   // maxSeaIceCategories: it only has a number of levels on a geometry with that category.
   bool isSeaIceLayerVariable(const std::string & name);
 
+  // Whether the variable is a tracer. The FV3 restart IO puts the multi-level tracers in the
+  // tracer file, and the state adjustments can clip the incremented tracers at zero (see
+  // State/StateAdjustments.h).
+  bool isTracer(const std::string & name);
+
   // -----------------------------------------------------------------------------------------------
 
 }  // namespace ijedi
