@@ -13,6 +13,10 @@
 
 #include "atlas/array.h"
 #include "atlas/field.h"
+#include "eckit/config/Configuration.h"
+#include "oops/util/parameters/Parameter.h"
+#include "oops/util/parameters/Parameters.h"
+#include "oops/util/parameters/RequiredParameter.h"
 
 #include "ijedi/FieldMetadata/FieldsMetadata.h"
 #include "ijedi/Geometry/Geometry.h"
@@ -35,6 +39,25 @@ StateAdjustmentRules rulesFV3() {
     {"northward_wind_at_surface", "northward_wind", false}};
   return rules;
 }
+
+// -------------------------------------------------------------------------------------------------
+
+// Rules from the "state adjustments" section of the geometry configuration
+class NearSurfaceUpdateParameters : public oops::Parameters {
+  OOPS_CONCRETE_PARAMETERS(NearSurfaceUpdateParameters, Parameters)
+ public:
+  oops::RequiredParameter<std::string> surfaceField{"surface field", this};
+  oops::RequiredParameter<std::string> incrementField{"increment field", this};
+  oops::Parameter<bool> nonNegative{"non-negative", false, this};
+};
+
+class StateAdjustmentsParameters : public oops::Parameters {
+  OOPS_CONCRETE_PARAMETERS(StateAdjustmentsParameters, Parameters)
+ public:
+  oops::Parameter<bool> clipIncrementedTracers{"clip incremented tracers", false, this};
+  oops::Parameter<std::vector<NearSurfaceUpdateParameters>> nearSurfaceUpdates{
+    "near-surface updates", {}, this};
+};
 
 // -------------------------------------------------------------------------------------------------
 
@@ -81,6 +104,22 @@ StateAdjustmentRules stateAdjustmentRules(const std::string & geometryType) {
 
 // -------------------------------------------------------------------------------------------------
 
+StateAdjustmentRules stateAdjustmentRules(const std::string & geometryType,
+                                          const eckit::Configuration & geomConf) {
+  if (!geomConf.has("state adjustments")) return stateAdjustmentRules(geometryType);
+  StateAdjustmentsParameters params;
+  params.validateAndDeserialize(geomConf.getSubConfiguration("state adjustments"));
+  StateAdjustmentRules rules;
+  rules.clipIncrementedTracers = params.clipIncrementedTracers.value();
+  for (const auto & u : params.nearSurfaceUpdates.value()) {
+    rules.nearSurfaceUpdates.push_back({u.surfaceField.value(), u.incrementField.value(),
+                                        u.nonNegative.value()});
+  }
+  return rules;
+}
+
+// -------------------------------------------------------------------------------------------------
+
 void adjustStateAfterIncrement(const StateAdjustmentRules & rules,
                                const FieldsMetadata & fieldsMeta, bool levelsAreTopDown,
                                atlas::FieldSet & state, const atlas::FieldSet & dx) {
@@ -92,7 +131,7 @@ void adjustStateAfterIncrement(const StateAdjustmentRules & rules,
 
 void adjustStateAfterIncrement(const Geometry & geom, atlas::FieldSet & state,
                                const atlas::FieldSet & dx) {
-  adjustStateAfterIncrement(stateAdjustmentRules(geom.type()), geom.getFieldMetadata(),
+  adjustStateAfterIncrement(geom.adjustmentRules(), geom.getFieldMetadata(),
                             geom.geometryData().levelsAreTopDown(), state, dx);
 }
 

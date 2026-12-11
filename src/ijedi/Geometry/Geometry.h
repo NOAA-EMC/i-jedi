@@ -20,6 +20,7 @@
 #include "ijedi/Geometry/base/GeometryBase.h"
 
 #include "ijedi/FieldMetadata/FieldsMetadata.h"
+#include "ijedi/State/StateAdjustments.h"
 
 // Forward declarations
 namespace eckit
@@ -49,8 +50,8 @@ namespace ijedi
     // This might need to change with mist.
     const int &numLevels() const { return numberLevels_; }
 
-    // Geometry type from the configuration (e.g. fv3, mpas, mom6)
-    const std::string &type() const { return type_; }
+    // State adjustments after adding an increment (see State/StateAdjustments.h)
+    const StateAdjustmentRules &adjustmentRules() const { return adjustmentRules_; }
 
     // Function to access field metadata
     const FieldsMetadata &getFieldMetadata() const { return *fieldsMeta_; }
@@ -72,6 +73,7 @@ namespace ijedi
     std::shared_ptr<GeometryBase> geometryImpl_;
     int numberLevels_;
     std::string type_;
+    StateAdjustmentRules adjustmentRules_;
   };
   // -----------------------------------------------------------------------------
 

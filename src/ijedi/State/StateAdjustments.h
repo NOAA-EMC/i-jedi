@@ -14,6 +14,10 @@ namespace atlas {
 class FieldSet;
 }  // namespace atlas
 
+namespace eckit {
+class Configuration;
+}  // namespace eckit
+
 namespace ijedi {
 
 class FieldsMetadata;
@@ -28,7 +32,8 @@ struct NearSurfaceUpdate {
 };
 
 /// \brief Adjustments of a state after an increment was added to it. The rules for each model
-///        are hard-coded by geometry type in StateAdjustments.cc (see rulesFV3).
+///        are hard-coded by geometry type in StateAdjustments.cc (see rulesFV3), and can be
+///        replaced by a "state adjustments" section in the geometry configuration.
 struct StateAdjustmentRules {
   /// Clip the incremented fields flagged as tracers in the field metadata at zero
   bool clipIncrementedTracers = false;
@@ -38,12 +43,17 @@ struct StateAdjustmentRules {
 /// \brief Rules for a geometry type; models without rules get none (no adjustments).
 StateAdjustmentRules stateAdjustmentRules(const std::string & geometryType);
 
+/// \brief Rules from the "state adjustments" section of \p geomConf if it has one (replacing the
+///        rules of \p geometryType), else the rules of \p geometryType.
+StateAdjustmentRules stateAdjustmentRules(const std::string & geometryType,
+                                          const eckit::Configuration & geomConf);
+
 /// \brief Apply \p rules to \p state after the increment \p dx (on the same grid) was added.
 void adjustStateAfterIncrement(const StateAdjustmentRules & rules,
                                const FieldsMetadata & fieldsMeta, bool levelsAreTopDown,
                                atlas::FieldSet & state, const atlas::FieldSet & dx);
 
-/// \brief Apply the rules of the geometry type of \p geom.
+/// \brief Apply the rules of \p geom.
 void adjustStateAfterIncrement(const Geometry & geom, atlas::FieldSet & state,
                                const atlas::FieldSet & dx);
 
