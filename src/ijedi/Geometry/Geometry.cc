@@ -1,5 +1,6 @@
 #include <string>
 #include <numeric>
+#include <utility>
 
 #include "eckit/config/Configuration.h"
 #include "eckit/exception/Exceptions.h"
@@ -18,35 +19,19 @@ namespace ijedi
 {
   // -----------------------------------------------------------------------------------------------
   Geometry::Geometry(const eckit::Configuration &geomConf, const eckit::mpi::Comm &comm)
-      : mist::Geometry(comm)
+      : Geometry(comm, GeometryBase::create(geomConf, comm))
   {
     // Trace
     oops::Log::trace() << "Geometry constructor starting" << std::endl;
 
-    // Get the type
-    if (geomConf.has("geometry_type"))
-    {
-      type_ = geomConf.getString("geometry_type");
-    } else {
-      // Abort
-      std::stringstream errorMsg;
-      errorMsg << "Geometry type (geometry_type) not specified in configuration.";
-      throw eckit::BadValue(errorMsg.str(), Here());
-    }
-
-    // Create the geometry implementation (which will set numLevels_)
-    geometryImpl_ = GeometryBase::create(geomConf, comm, modelData_, functionspace_,
-                                         fields_, levelsAreTopDown_, numberLevels_);
+    type_ = geomConf.getString("geometry_type");
 
     // Construct the fields metadata object using numLevels and the model data (e.g. the sea-ice
     // dimensions) from the geometry implementation
-    fieldsMeta_ = std::make_shared<FieldsMetadata>(numberLevels_, modelData_);
+    fieldsMeta_ = std::make_shared<FieldsMetadata>(nLevels(), modelData_);
 
     // Set up levels information for each variable using the fields metadata
     levelsPerVariable_ = fieldsMeta_->levelsPerVariable();
-
-    // Expose vertical ordering to downstream components such as Vader recipes.
-    modelData_.set("levels_are_top_down", levelsAreTopDown_);
 
     // Reference pressure column used by vertical localization, now chosen by "vertical
     // coordinate source". The default prefers one published by the model geometry (which can
@@ -77,7 +62,7 @@ namespace ijedi
       throw eckit::BadValue("ijedi::Geometry: 'vertical coordinate source: hybrid sigma' needs "
                             "the hybrid-sigma ak/bk coefficients in the model data", Here());
     } else {
-      verticalCoord_.resize(numberLevels_);
+      verticalCoord_.resize(nLevels());
       std::iota(verticalCoord_.begin(), verticalCoord_.end(), 0.0);
     }
 
@@ -86,7 +71,7 @@ namespace ijedi
     adjustmentRules_ = stateAdjustmentRules(type_, geomConf);
 
     // Build GeometryData
-    geomData_.reset(new oops::GeometryData(functionspace_, fields_, levelsAreTopDown_, comm));
+    geomData_.reset(new oops::GeometryData(functionspace_, fields_, levelsAreTopDown(), comm));
 
     // Enable grid-point iteration. Default of 2 (whole columns) is what
     // oops::VerticalLocEV relies on when populating its eigenvectors.
@@ -99,6 +84,15 @@ namespace ijedi
 
     // Trace
     oops::Log::trace() << "Geometry constructor finished" << std::endl;
+  }
+  // -----------------------------------------------------------------------------------------------
+  Geometry::Geometry(const eckit::mpi::Comm &comm, ModelGeometry geom)
+      : mist::Geometry(comm, geom.levelsAreTopDown, geom.numberLevels),
+        geometryImpl_(std::move(geom.impl))
+  {
+    modelData_ = std::move(geom.modelData);
+    functionspace_ = std::move(geom.functionspace);
+    fields_ = std::move(geom.fields);
   }
   // -----------------------------------------------------------------------------------------------
   Geometry::~Geometry()
