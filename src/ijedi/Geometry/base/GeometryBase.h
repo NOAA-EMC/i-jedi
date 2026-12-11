@@ -21,11 +21,25 @@ namespace eckit
 namespace ijedi
 {
 
+  class GeometryBase;
+
+  // Everything GeometryBase::create builds for a model geometry
+  struct ModelGeometry
+  {
+    std::shared_ptr<GeometryBase> impl;
+    eckit::LocalConfiguration modelData;
+    atlas::FunctionSpace functionspace;
+    atlas::FieldSet fields;
+    bool levelsAreTopDown = false;
+    int numberLevels = 0;
+  };
+
   class GeometryBase
   {
    public:
     virtual ~GeometryBase() = default;
 
+    static ModelGeometry create(const eckit::Configuration &, const eckit::mpi::Comm &);
     static std::shared_ptr<GeometryBase> create(const eckit::Configuration &,
                                                 const eckit::mpi::Comm &,
                                                 eckit::LocalConfiguration &,

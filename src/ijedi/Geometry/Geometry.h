@@ -46,8 +46,7 @@ namespace ijedi
     Geometry(const eckit::Configuration &, const eckit::mpi::Comm &);
     ~Geometry();
 
-    // This might need to change with mist.
-    const int &numLevels() const { return numberLevels_; }
+    int numLevels() const { return nLevels(); }
 
     // Function to access field metadata
     const FieldsMetadata &getFieldMetadata() const { return *fieldsMeta_; }
@@ -56,18 +55,19 @@ namespace ijedi
     // variables. All sourcing is model-specific, via the per-model hook
     // GeometryBase::addModelVaderIngredients (default no-op).
     void addVaderIngredients(atlas::FieldSet &fset) const
-      { geometryImpl_->addModelVaderIngredients(fields(), fset, numberLevels_); }
+      { geometryImpl_->addModelVaderIngredients(fields(), fset, nLevels()); }
 
     // Model-specific implementation, for model IO that needs more than the
     // generic fieldset (e.g. the MOM6 structured decomposition).
     const GeometryBase &geometryImpl() const { return *geometryImpl_; }
 
    private:
+    Geometry(const eckit::mpi::Comm &, ModelGeometry);
+
     Geometry &operator=(const Geometry &);
     void print(std::ostream &) const;
     std::shared_ptr<FieldsMetadata> fieldsMeta_;
     std::shared_ptr<GeometryBase> geometryImpl_;
-    int numberLevels_;
     std::string type_;
   };
   // -----------------------------------------------------------------------------

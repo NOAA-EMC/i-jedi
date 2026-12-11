@@ -11,33 +11,15 @@
 
 #include "ijedi/Geometry/Geometry.h"
 #include "ijedi/State/State.h"
-#include "ijedi/VariableChange/VaderCookbook.h"
-#include "mist/base/ModelData.h"
+#include "ijedi/ModelData/ModelData.h"
 #include "oops/base/Variables.h"
 
 namespace ijedi {
 
 LinearVariableChange::LinearVariableChange(const Geometry & geometry,
                                            const eckit::Configuration & varchangeConfig)
-    : geom_(geometry) {
-  eckit::LocalConfiguration configCookbook{};
-  // If config has "vader custom cookbook" then use that, else use default
-  if (varchangeConfig.has("vader custom cookbook")) {
-    configCookbook = varchangeConfig.getSubConfiguration("vader custom cookbook");
-  } else {
-    const auto cb = ijedi::vaderDefaultCookbook();
-    for (const auto & [key, val] : cb) {
-      configCookbook.set(key, val);
-    }
-  }
-  eckit::LocalConfiguration config{};
-  config.set(vader::configCookbookKey, configCookbook);
-  // Set up model data for cookbook
-  auto configModelData = mist::ModelData(geometry).modelData();
-  config.set(vader::configModelVarsKey, configModelData);
-
-  initVaderVariableChange(configCookbook, configModelData);
-}
+    : mist::LinearVariableChange(geometry, varchangeConfig, ModelData(geometry, varchangeConfig)),
+      geom_(geometry) {}
 
 void LinearVariableChange::changeVarTraj(const State & xx, const oops::Variables & vars) {
   // Some Vader recipes need geometry fields that are not state variables: add them to a copy

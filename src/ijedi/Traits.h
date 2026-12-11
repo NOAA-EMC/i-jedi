@@ -8,6 +8,7 @@
 #include "ijedi/LinearModel/LinearModel.h"
 #include "ijedi/LinearVariableChange/LinearVariableChange.h"
 #include "ijedi/Model/Model.h"
+#include "ijedi/ModelData/ModelData.h"
 #include "ijedi/State/State.h"
 #include "ijedi/VariableChange/VariableChange.h"
 
@@ -36,7 +37,7 @@ namespace ijedi
     typedef mist::GeometryIterator           GeometryIterator;
     typedef ijedi::State                     State;
     typedef ijedi::Increment                 Increment;
-    typedef mist::ModelData                  ModelData;
+    typedef ijedi::ModelData                 ModelData;
     typedef ijedi::VariableChange            VariableChange;
     typedef ijedi::LinearVariableChange      LinearVariableChange;
     typedef ijedi::Model                     Model;
@@ -67,7 +68,7 @@ namespace ijedi
     typedef mist::GeometryIterator           GeometryIterator;
     typedef ijedi::State                     State;
     typedef ijedi::Increment                 Increment;
-    typedef mist::ModelData                  ModelData;
+    typedef ijedi::ModelData                 ModelData;
     typedef ijedi::VariableChange            VariableChange;
     typedef ijedi::LinearVariableChange      LinearVariableChange;
     typedef ijedi::Model                     Model;
@@ -92,7 +93,7 @@ namespace ijedi
     typedef mist::GeometryIterator           GeometryIterator;
     typedef ijedi::State                     State;
     typedef ijedi::Increment                 Increment;
-    typedef mist::ModelData                  ModelData;
+    typedef ijedi::ModelData                 ModelData;
     typedef ijedi::VariableChange            VariableChange;
     typedef ijedi::LinearVariableChange      LinearVariableChange;
     typedef ijedi::Model                     Model;
