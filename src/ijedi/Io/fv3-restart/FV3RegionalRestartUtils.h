@@ -14,7 +14,6 @@
 
 namespace ijedi
 {
-  class FieldsMetadata;
   class Geometry;
   class IoFV3RestartParameters;
 
@@ -53,8 +52,10 @@ namespace fv3regional
   // Paths of the restart files, indexed by RestartFile
   std::vector<std::string> restartFilePaths(const IoFV3RestartParameters &params);
 
+  // Whether a multi-level field is a tracer of the FV3 model, which is in the tracer restart file
+  bool isTracer(const std::string &name);
   // Restart file of a field: same mapping as get_io_file in ijedi_fv3_restart_mod.f90
-  int ioFile(const std::string &name, const int nlev, const bool isTracer);
+  int ioFile(const std::string &name, const int nlev);
   // Name of a field in the files, and the factor it is scaled by when read
   std::string ioName(const std::string &name, const eckit::LocalConfiguration &ioNames);
   double ioScale(const std::string &name, const eckit::LocalConfiguration &ioScaling);
@@ -154,8 +155,7 @@ namespace fv3regional
   void createRestartFile(MPI_Comm comm, const std::string &path, const int file,
                          const std::vector<RestartVar> &vars, const size_t vbegin,
                          const size_t vend, const std::vector<int> &types,
-                         const std::vector<uint64_t> &sums, const RegionalGrid &g,
-                         const FieldsMetadata &fmd, MPI_Info info);
+                         const std::vector<uint64_t> &sums, const RegionalGrid &g, MPI_Info info);
 
   // Writing into an existing file: add the variables [vbegin, vend) it does not have yet (an output
   // under a new io name), on one rank, through a serial open so that the parallel handle never
@@ -164,7 +164,7 @@ namespace fv3regional
   // writes.
   void addMissingVariables(MPI_Comm comm, const std::string &path,
                            const std::vector<RestartVar> &vars, const size_t vbegin,
-                           const size_t vend, const RegionalGrid &g, const FieldsMetadata &fmd);
+                           const size_t vend, const RegionalGrid &g);
 
 }  // namespace fv3regional
 }  // namespace ijedi

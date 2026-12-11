@@ -3,6 +3,7 @@
 
 #include "ijedi/Traits.h"
 
+#include "mist/base/Run.h"
 #include "oops/runs/Run.h"
 #include "oops/test/interface/Geometry.h"
 #include "oops/test/interface/GeometryIterator.h"
@@ -13,8 +14,8 @@
 
 int runApp(int argc, char **argv, const std::string testName)
 {
-  // Create the Run object
-  oops::Run run(argc, argv);
+  // Create the Run object; it also registers the i-jedi field metadata with mist
+  mist::Run<ijedi::Traits> run(argc, argv);
 
   // Test application pointer
   std::unique_ptr<oops::Application> app;

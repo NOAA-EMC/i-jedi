@@ -11,6 +11,8 @@
 #include "atlas/field.h"
 #include "atlas/functionspace.h"
 
+#include "mist/utils/FieldMetadata.h"
+
 namespace eckit
 {
   class Configuration;
@@ -53,6 +55,13 @@ namespace ijedi
     ///        the helpers below. Default: no-op.
     virtual void addModelVaderIngredients(const atlas::FieldSet & geomFields,
                                           atlas::FieldSet & fset, int nlevels) const {}
+
+    /// \brief Grid properties for the field metadata (see mist::Geometry::setGridProperties):
+    ///        where single-level fields sit in the column, and the interpolation mask.
+    ///        Default: an unmasked grid with its surface at the bottom (atmosphere).
+    virtual mist::fmd::GridProperties gridProperties() const {
+      return {mist::fmd::SurfaceAt::bottom(), mist::fmd::GridMask::none()};
+    }
 
    protected:
     /// \brief Add single-level "longitude"/"latitude" ingredient fields to

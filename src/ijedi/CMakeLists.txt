@@ -34,8 +34,6 @@ list(APPEND ijedi_src_files
   # Fields
   FieldMetadata/FieldsMetadata.cc
   FieldMetadata/FieldsMetadata.h
-  FieldMetadata/FieldsMetadataDefault.h
-  FieldMetadata/FieldsMetadataMarine.h
 
   # State
   State/State.cc

@@ -8,6 +8,7 @@
 #include "oops/util/Timer.h"
 #include "ijedi/Geometry/Geometry.h"
 #include "ijedi/Io/fv3-restart/FV3RegionalRestart.h"
+#include "ijedi/Io/fv3-restart/FV3RegionalRestartUtils.h"
 #include "ijedi/Io/fv3-restart/IoFV3Restart.h"
 #include "ijedi/Io/fv3-restart/IoFV3Restart.interface.h"
 
@@ -31,7 +32,7 @@ namespace ijedi
     {
       const std::string fieldName = field.name();
       activeFields.push_back(fieldName);
-      if (geom.getFieldMetadata().getFieldMetadata(fieldName).getIsTracer())
+      if (fv3regional::isTracer(fieldName))
       {
         tracerFields.push_back(fieldName);
       }

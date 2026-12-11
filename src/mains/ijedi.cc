@@ -5,6 +5,7 @@
 #include "ijedi/Traits.h"
 
 #include "oops/runs/LocalEnsembleDA.h"
+#include "mist/base/Run.h"
 #include "oops/runs/Run.h"
 #include "oops/runs/HofX3D.h"
 #include "oops/runs/Variational.h"
@@ -22,8 +23,8 @@
 
 int runApp(int argc, char **argv, const std::string appName)
 {
-  // Create the Run object
-  oops::Run run(argc, argv);
+  // Create the Run object; it also registers the i-jedi field metadata with mist
+  mist::Run<ijedi::Traits> run(argc, argv);
 
   // Test application pointer
   std::unique_ptr<oops::Application> app;
