@@ -1,6 +1,7 @@
 #include <string>
 #include <numeric>
 #include <utility>
+#include <vector>
 
 #include "eckit/config/Configuration.h"
 #include "eckit/exception/Exceptions.h"
@@ -9,8 +10,10 @@
 #include "oops/util/Logger.h"
 #include "oops/util/missingValues.h"
 
+#include "ijedi/FieldMetadata/FieldsMetadata.h"
 #include "ijedi/Geometry/Geometry.h"
 #include "ijedi/Geometry/base/GeometryBase.h"
+#include "mist/utils/FieldMetadata.h"
 #include "mist/utils/Geometry.h"
 #include "mist/utils/IterationUnit.h"
 
@@ -26,12 +29,9 @@ namespace ijedi
 
     type_ = geomConf.getString("geometry_type");
 
-    // Construct the fields metadata object using numLevels and the model data (e.g. the sea-ice
-    // dimensions) from the geometry implementation
-    fieldsMeta_ = std::make_shared<FieldsMetadata>(nLevels(), modelData_);
-
-    // Set up levels information for each variable using the fields metadata
-    levelsPerVariable_ = fieldsMeta_->levelsPerVariable();
+    // Variables that are neither on one level nor on the model levels (the model data has the
+    // sea-ice dimensions, if any). See variableSizes for the others.
+    levelsPerVariable_ = levelOverrides(nLevels(), modelData_);
 
     // Reference pressure column used by vertical localization, now chosen by "vertical
     // coordinate source". The default prefers one published by the model geometry (which can
@@ -96,6 +96,28 @@ namespace ijedi
   // -----------------------------------------------------------------------------------------------
   Geometry::~Geometry()
   {
+  }
+  // -----------------------------------------------------------------------------------------------
+  std::vector<size_t> Geometry::variableSizes(const oops::Variables &vars) const
+  {
+    const mist::fmd::Table &table = mist::registeredFieldMetadata();
+    std::vector<size_t> sizes;
+    sizes.reserve(vars.size());
+    for (const auto &var : vars) {
+      const std::string &name = var.name();
+      const auto it = levelsPerVariable_.find(name);
+      if (it != levelsPerVariable_.end()) {
+        sizes.push_back(it->second);
+      } else if (table.intrinsic(name).verticalLevels == mist::fmd::VerticalLevels::One) {
+        sizes.push_back(1);
+      } else if (isSeaIceLayerVariable(name)) {
+        throw eckit::UserError("ijedi::Geometry: variable '" + name + "' is on the layers of a "
+                               "sea-ice category that this geometry doesn't have", Here());
+      } else {
+        sizes.push_back(nLevels());
+      }
+    }
+    return sizes;
   }
   // -----------------------------------------------------------------------------------------------
   void Geometry::print(std::ostream &os) const

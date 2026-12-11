@@ -64,7 +64,6 @@ void readRestart(const Geometry &geom, const IoFV3RestartParameters &params,
   int rank;
   MPI_Comm_rank(comm, &rank);
   const std::vector<std::string> paths = restartFilePaths(params);
-  const FieldsMetadata &fmd = geom.getFieldMetadata();
 
   // Variables to read. Without ps in the files, ps is computed from delp, which is read in its
   // place (into a work array when delp itself is not a field).
@@ -77,13 +76,12 @@ void readRestart(const Geometry &geom, const IoFV3RestartParameters &params,
     if (name == psName && psFromDelp) continue;
     const int nlev = field.shape(1);
     vars.push_back({name, ioName(name, ioNames),
-                    ioFile(name, nlev, fmd.getFieldMetadata(name).getIsTracer()), nlev, true});
+                    ioFile(name, nlev), nlev, true});
   }
   if (psFromDelp && !haveDelp)
   {
     vars.push_back({delpName, ioName(delpName, ioNames),
-                    ioFile(delpName, g.npz, fmd.getFieldMetadata(delpName).getIsTracer()), g.npz,
-                    false});
+                    ioFile(delpName, g.npz), g.npz, false});
   }
   sortByFile(vars);
   const int nvars = static_cast<int>(vars.size());
@@ -253,7 +251,6 @@ void writeRestart(const Geometry &geom, const IoFV3RestartParameters &params,
   int rank;
   MPI_Comm_rank(comm, &rank);
   const std::vector<std::string> paths = restartFilePaths(params);
-  const FieldsMetadata &fmd = geom.getFieldMetadata();
 
   // Writing into existing files keeps their variables' precision, and writes only the fields
   // listed in "fields to write", if any. ps is not in the model's restart files there; when
@@ -285,7 +282,7 @@ void writeRestart(const Geometry &geom, const IoFV3RestartParameters &params,
     }
     const int nlev = field.shape(1);
     vars.push_back({name, ioName(name, ioNames),
-                    ioFile(name, nlev, fmd.getFieldMetadata(name).getIsTracer()), nlev, true});
+                    ioFile(name, nlev), nlev, true});
   }
   sortByFile(vars);
   const int nvars = static_cast<int>(vars.size());
@@ -383,7 +380,7 @@ void writeRestart(const Geometry &geom, const IoFV3RestartParameters &params,
       const RestartVar &v = vars[myVar];
       int writeRank;
       MPI_Comm_rank(writeComm, &writeRank);
-      if (writeRank == 0) addMissingVariables(comm, path, vars, vbegin, vend, g, fmd);
+      if (writeRank == 0) addMissingVariables(comm, path, vars, vbegin, vend, g);
       MPI_Barrier(writeComm);
       ncCheck(comm, nc_open_par(path.c_str(), NC_WRITE, writeComm, info, &ncid), "nc_open_par",
               v.ioName, path);
@@ -497,7 +494,7 @@ void writeRestart(const Geometry &geom, const IoFV3RestartParameters &params,
                      std::to_string(params.lustre_stripe_size.value()).c_str());
         if (writeRank == 0)
         {
-          createRestartFile(comm, path, vars[myVar].file, vars, vbegin, vend, types, sums, g, fmd,
+          createRestartFile(comm, path, vars[myVar].file, vars, vbegin, vend, types, sums, g,
                             info);
         }
         MPI_Barrier(writeComm);

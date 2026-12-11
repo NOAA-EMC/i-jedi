@@ -1,199 +1,40 @@
 #pragma once
 
-#include <algorithm>
-#include <iostream>
-#include <iterator>
-#include <map>
 #include <string>
 #include <unordered_map>
-#include <vector>
-
-#include "eckit/config/Configuration.h"
 
 #include "mist/utils/FieldMetadata.h"
 
-#include "oops/util/abor1_cpp.h"
-#include "oops/util/Printable.h"
+namespace eckit
+{
+  class Configuration;
+}
 
 namespace ijedi
 {
 
   // -----------------------------------------------------------------------------------------------
 
-  class FieldMetadata : public util::Printable
-  {
-   public:
-    explicit FieldMetadata(const std::string longName, int nlev)
-    {
-      longName_ = longName;
-      nlev_ = nlev;
-    }
+  // The field metadata of i-jedi comes from mist: the registered mist::fmd::Table has every
+  // variable with its value type, whether it is on one level, and its masking. Here are only the
+  // i-jedi additions to that table, and the numbers of levels that the table can't provide.
 
-    // Get functions
-    // -------------
-    bool getIsTracer() const { return isTracer_; }
-    int getNumLevls() const { return numLevls_; }
-    // Whether the variable is declared with one level ("1"), whatever the number of model levels
-    bool isSingleLevel() const { return singleLevel_; }
-    std::string getLongName() const { return longName_; }
-    std::string getDataKind() const { return dataKind_; }
-    std::string getVectType() const { return VectType_; }
-    std::string getVarUnits() const { return varUnits_; }
-    std::string getBcType() const { return bcType_; }
+  // The mist field metadata table for i-jedi (see Traits::fieldMetadata): the JEDI conventions
+  // plus the i-jedi variables that are not in them, including the CICE per-category sea-ice
+  // variables for up to maxSeaIceCategories categories.
+  mist::fmd::Table fieldMetadataTable();
+  inline constexpr int maxSeaIceCategories = 10;
 
-    // Set functions (strings)
-    // -----------------------
-    void setDataKind(std::string dataKind) { dataKind_ = dataKind; }
-    void setVectType(std::string VectType) { VectType_ = VectType; }
-    void setVarUnits(std::string varUnits) { varUnits_ = varUnits; }
-    void setBcType(std::string bcType) { bcType_ = bcType; }
+  // The variables that are neither on one level nor on the nLevels model levels, with their
+  // number of levels: the level interfaces (nLevels + 1), the soil levels, and the CICE ice and
+  // snow layers of the geometry's categories (modelData: "sea ice categories", "sea ice layers",
+  // "snow layers", if it has sea ice).
+  std::unordered_map<std::string, size_t> levelOverrides(int nLevels,
+                                                         const eckit::Configuration & modelData);
 
-    // Set number of levels
-    // --------------------
-    void setNumLevls(int numLevls) { numLevls_ = numLevls; singleLevel_ = (numLevls == 1); }
-    void setNumLevls(std::string numLevls)
-    {
-      singleLevel_ = (numLevls == "1");
-      if (numLevls == "full")
-      {
-        numLevls_ = nlev_;
-      } else if (numLevls == "half") {
-        numLevls_ = nlev_ + 1;
-      } else if (numLevls == "halfplusone") {
-        numLevls_ = nlev_ + 2;
-      } else {
-        try
-        {
-          numLevls_ = std::stoi(numLevls);
-        }
-        catch (std::invalid_argument &e)
-        {
-          ABORT("FieldMetadata::setFieldNumLevls levels neither full, half or an integer");
-        }
-      }
-    }
-
-    // Set tracer
-    // ----------
-    void setIsTracer(bool isTracer) { isTracer_ = isTracer; }
-    void setIsTracer(std::string tracer)
-    {
-      if (tracer == "true")
-      {
-        isTracer_ = true;
-      } else if (tracer == "false") {
-        isTracer_ = false;
-      } else {
-        ABORT("FieldMetadata::setIsTracer tracer must be true or false");
-      }
-    }
-
-    // Validity macro
-    void validateVariable(std::string property, std::vector<std::string> validOptions,
-                          std::string choice) const
-    {
-      auto result = std::find(validOptions.begin(), validOptions.end(), choice);
-      if (result == std::end(validOptions))
-      {
-        ABORT("FieldMetadata::validate For long name " + longName_ +
-              " invalid " + property + ": \"" + choice + "\"");
-      }
-    }
-
-    // Check validity of choices
-    void validate() const
-    {
-      this->validateVariable("kind", ValidDataKind_, dataKind_);
-      this->validateVariable("vector type", ValidVectType_, VectType_);
-      this->validateVariable("bctype", ValidBcType_, bcType_);
-    }
-
-   private:
-    // Picked up from default file
-    std::string longName_;
-    std::string dataKind_;
-    int numLevls_;
-    bool singleLevel_ = false;
-    std::string VectType_;
-    bool isTracer_;
-
-    // Boundary-condition treatment for masked (land / below-bottom) cells:
-    //   "extrapolate" - nearest-ocean flood fill (Neumann / zero-gradient)
-    //   "zero"        - set masked cells to 0 (no-flux / no-slip)
-    //   "none"        - leave the field untouched
-    std::string bcType_ = "none";
-
-    // Picked up from both default and override file
-    std::string varUnits_;
-
-    // Number of levels for the model
-    int nlev_;
-
-    // Valid choices
-    const std::vector<std::string> ValidDataKind_ = {"double", "integer"};
-    const std::vector<std::string> ValidVectType_ = {"vector", "magnitude", "direction"};
-    const std::vector<std::string> ValidBcType_ = {"extrapolate", "zero", "none"};
-
-    // Print method
-    void print(std::ostream &os) const
-    {
-      os << std::endl
-         << "   Long name: " << longName_;
-      os << std::endl
-         << "   Units: " << varUnits_;
-      os << std::endl
-         << "   Kind: " << dataKind_;
-      os << std::endl
-         << "   Levels: " << numLevls_;
-      os << std::endl
-         << "   Vector type: " << VectType_;
-      os << std::endl
-         << "   Tracer: " << isTracer_;
-      os << std::endl
-         << "   BC type: " << bcType_;
-    }
-  };
-
-  // -----------------------------------------------------------------------------------------------
-
-  class FieldsMetadata : public util::Printable
-  {
-   public:
-    // nlev: number of model levels; modelData: geometry data (e.g. the sea-ice dimensions)
-    FieldsMetadata(const int, const eckit::Configuration &);
-
-    // Get FieldMetadata from any of the potential field names
-    FieldMetadata getFieldMetadata(const std::string &) const;
-
-    // Get levels from any of the potential field names
-    std::unordered_map<std::string, size_t> levelsPerVariable() const;
-
-    // Function to return all the long names
-    const std::vector<std::string> &getLongNames() const { return longNames_; }
-
-    // The mist field metadata table for i-jedi (see Traits::fieldMetadata): the JEDI conventions
-    // plus every other i-jedi variable, including the CICE per-category sea-ice variables for up
-    // to maxSeaIceCategories categories. Throws if an i-jedi variable that is also in the
-    // conventions disagrees with them (value type or single level).
-    static mist::fmd::Table fieldMetadataTable();
-    static constexpr int maxSeaIceCategories = 10;
-
-   private:
-    std::map<std::string, FieldMetadata> fieldsMetadata_;
-    std::vector<std::string> longNames_;
-
-    // Print method
-    void print(std::ostream &os) const
-    {
-      os << std::endl
-         << " List of field meta data available: \n";
-      for (const auto &ke : fieldsMetadata_)
-      {
-        os << std::endl
-           << "  Key = " << ke.first << ":" << ke.second << "\n";
-      }
-    }
-  };
+  // Whether the variable is on CICE ice or snow layers, for any category up to
+  // maxSeaIceCategories: it only has a number of levels on a geometry with that category.
+  bool isSeaIceLayerVariable(const std::string & name);
 
   // -----------------------------------------------------------------------------------------------
 

@@ -53,7 +53,7 @@ namespace ijedi
     static void registerNorms() {}
 
     // The field metadata table that mist::Run registers
-    static mist::fmd::Table fieldMetadata() { return FieldsMetadata::fieldMetadataTable(); }
+    static mist::fmd::Table fieldMetadata() { return fieldMetadataTable(); }
   };
 
   struct TraitsAtm

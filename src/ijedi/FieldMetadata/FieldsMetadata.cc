@@ -1,106 +1,289 @@
-#include <iostream>
+#include "ijedi/FieldMetadata/FieldsMetadata.h"
+
 #include <map>
 #include <string>
 #include <utility>
 
-#include "eckit/config/LocalConfiguration.h"
+#include "eckit/config/Configuration.h"
 #include "eckit/exception/Exceptions.h"
-#include "ijedi/FieldMetadata/FieldsMetadata.h"
-#include "mist/utils/FieldConventions.h"
-#include "ijedi/FieldMetadata/FieldsMetadataDefault.h"
-#include "ijedi/FieldMetadata/FieldsMetadataMarine.h"
 
 // -------------------------------------------------------------------------------------------------
 
 namespace ijedi
 {
 
-  // -----------------------------------------------------------------------------------------------
+  namespace {
 
-  FieldsMetadata::FieldsMetadata(const int nlev, const eckit::Configuration &modelData)
-    : longNames_()
-  {
-    // Set the default metadata
-    // ------------------------
-    setMetadata(fieldsMetadata_, nlev);
+    using mist::fmd::Intrinsic;
+    using mist::fmd::Masking;
+    using mist::fmd::ValueType;
+    using mist::fmd::VerticalLevels;
 
-    // Marine fields that depend on the geometry (CICE per-category sea ice)
-    // ---------------------------------------------------------------------
-    setMetadataMarine(fieldsMetadata_, nlev, modelData);
+    // The i-jedi variables that are not in the JEDI conventions of mist, declared as the
+    // conventions are (mist/utils/FieldConventions.cc). All are masked when their grid has a mask.
+    const std::map<std::string, Intrinsic> & additions() {
+      constexpr Intrinsic continuous3D{ValueType::Continuous, VerticalLevels::Model,
+                                       Masking::ByGrid};
+      constexpr Intrinsic continuous2D{ValueType::Continuous, VerticalLevels::One, Masking::ByGrid};
+      constexpr Intrinsic categorical3D{ValueType::Categorical, VerticalLevels::Model,
+                                        Masking::ByGrid};
+      constexpr Intrinsic categorical2D{ValueType::Categorical, VerticalLevels::One,
+                                        Masking::ByGrid};
 
-    // Create vector of the field long names
-    // -------------------------------------
-    for (const auto &field : fieldsMetadata_)
-    {
-      longNames_.push_back(field.first);
+      static const std::map<std::string, Intrinsic> additions{
+        // Fields on several levels: the model levels, or a fixed number (see levelOverrides)
+        {"aerosol_ice_number_concentration", continuous3D},
+        {"aerosol_water_number_concentration", continuous3D},
+        {"brightness_temperature", continuous3D},
+        {"brightness_temperature_assuming_clear_sky", continuous3D},
+        {"cloud_droplet_number_concentration", continuous3D},
+        {"convective_cloud_area_fraction", continuous3D},
+        {"eastward_sea_water_velocity", continuous3D},
+        {"ech4", continuous3D},
+        {"fraction_of_convective_cloud_that_is_ice", continuous3D},
+        {"fraction_of_large_scale_cloud_that_is_ice", continuous3D},
+        {"initial_mass_fraction_of_convective_cloud_condensate", continuous3D},
+        {"initial_mass_fraction_of_large_scale_cloud_condensate", continuous3D},
+        {"integrated_layer_ozone_in_air", continuous3D},
+        {"latent_heat_vaporization", continuous3D},
+        {"layer_thickness", continuous3D},
+        {"mass_fraction_of_convective_cloud_ice_water", continuous3D},
+        {"mass_fraction_of_convective_cloud_liquid_water", continuous3D},
+        {"mass_fraction_of_large_scale_cloud_ice_water", continuous3D},
+        {"mass_fraction_of_large_scale_cloud_liquid_water", continuous3D},
+        {"mass_fraction_of_so2_in_air", continuous3D},
+        {"northward_sea_water_velocity", continuous3D},
+        {"odd_oxygen_mixing_ratio", continuous3D},
+        {"pm25ac", continuous3D},
+        {"pm25at", continuous3D},
+        {"pm25co", continuous3D},
+        {"sea_water_absolute_salinity", continuous3D},
+        {"sea_water_conservative_temperature", continuous3D},
+        {"sea_water_practical_salinity", continuous3D},
+        {"sgs_tke", continuous3D},
+        {"smois", continuous3D},
+        {"soilMoistureVolumetric", continuous3D},
+        {"stc", continuous3D},
+        {"transmittances_of_atmosphere_layer", continuous3D},
+        {"tslb", continuous3D},
+        {"volume_mixing_ratio_of_co", continuous3D},
+        {"volume_mixing_ratio_of_hcho", continuous3D},
+        {"volume_mixing_ratio_of_no", continuous3D},
+        {"volume_mixing_ratio_of_no2", continuous3D},
+        {"volume_mixing_ratio_of_o3", continuous3D},
+        {"volume_mixing_ratio_of_oh", continuous3D},
+        {"weightingfunction_of_atmosphere_layer", continuous3D},
+
+        // Fields on one level
+        {"barotropic_eastward_sea_water_velocity", continuous2D},
+        {"barotropic_northward_sea_water_velocity", continuous2D},
+        {"bulk_ice_salinity", continuous2D},
+        {"emissions_of_co_due_to_anthropogenic", continuous2D},
+        {"emissions_of_co_due_to_anthropogenic_agriculture", continuous2D},
+        {"emissions_of_co_due_to_anthropogenic_energy", continuous2D},
+        {"emissions_of_co_due_to_anthropogenic_industry", continuous2D},
+        {"emissions_of_co_due_to_anthropogenic_rco", continuous2D},
+        {"emissions_of_co_due_to_anthropogenic_shipping", continuous2D},
+        {"emissions_of_co_due_to_anthropogenic_solvents", continuous2D},
+        {"emissions_of_co_due_to_anthropogenic_transportation", continuous2D},
+        {"emissions_of_co_due_to_anthropogenic_waste", continuous2D},
+        {"emissions_of_hcho_due_to_anthropogenic", continuous2D},
+        {"emissions_of_hcho_due_to_anthropogenic_agriculture", continuous2D},
+        {"emissions_of_hcho_due_to_anthropogenic_energy", continuous2D},
+        {"emissions_of_hcho_due_to_anthropogenic_industry", continuous2D},
+        {"emissions_of_hcho_due_to_anthropogenic_rco", continuous2D},
+        {"emissions_of_hcho_due_to_anthropogenic_shipping", continuous2D},
+        {"emissions_of_hcho_due_to_anthropogenic_solvents", continuous2D},
+        {"emissions_of_hcho_due_to_anthropogenic_transportation", continuous2D},
+        {"emissions_of_hcho_due_to_anthropogenic_waste", continuous2D},
+        {"emissions_of_no_due_to_anthropogenic", continuous2D},
+        {"emissions_of_no_due_to_anthropogenic_agriculture", continuous2D},
+        {"emissions_of_no_due_to_anthropogenic_energy", continuous2D},
+        {"emissions_of_no_due_to_anthropogenic_industry", continuous2D},
+        {"emissions_of_no_due_to_anthropogenic_rco", continuous2D},
+        {"emissions_of_no_due_to_anthropogenic_shipping", continuous2D},
+        {"emissions_of_no_due_to_anthropogenic_solvents", continuous2D},
+        {"emissions_of_no_due_to_anthropogenic_transportation", continuous2D},
+        {"emissions_of_no_due_to_anthropogenic_waste", continuous2D},
+        {"filtered_orography", continuous2D},
+        {"fraction_of_ice", continuous2D},
+        {"fraction_of_lake", continuous2D},
+        {"fraction_of_land", continuous2D},
+        {"fraction_of_landice", continuous2D},
+        {"fraction_of_ocean", continuous2D},
+        {"isotropic_variance_of_filtered_topography", continuous2D},
+        {"KCBL_before_moist", continuous2D},
+        {"latitude", continuous2D},
+        {"longitude", continuous2D},
+        {"lower_index_where_Kh_greater_than_2", continuous2D},
+        {"mass_content_of_cloud_ice_in_atmosphere_column", continuous2D},
+        {"mass_content_of_cloud_liquid_water_in_atmosphere_column", continuous2D},
+        {"mass_content_of_graupel_in_atmosphere_column", continuous2D},
+        {"mass_content_of_hail_in_atmosphere_column", continuous2D},
+        {"mass_content_of_rain_in_atmosphere_column", continuous2D},
+        {"mass_content_of_snow_in_atmosphere_column", continuous2D},
+        {"mesoscale_representation_error", continuous2D},
+        {"mom6_mld", continuous2D},
+        {"observable_domain_mask", continuous2D},
+        {"optical_thickness_of_atmosphere_layer", continuous2D},
+        {"planetary_boundary_layer_height", continuous2D},
+        {"pressure_level_at_peak_of_weightingfunction", continuous2D},
+        {"raw_orography", continuous2D},
+        {"rossby_radius", continuous2D},
+        {"sea_floor_depth_below_sea_surface", continuous2D},
+        {"sea_ice_area_fraction", continuous2D},
+        {"sea_ice_category_area_fraction", continuous2D},
+        {"sea_ice_category_thickness", continuous2D},
+        {"sea_ice_snow_thickness", continuous2D},
+        {"sea_ice_thickness", continuous2D},
+        {"sheleg", continuous2D},
+        {"snow_ice_surface_temperature", continuous2D},
+        {"snowDensity", continuous2D},
+        {"soilm", continuous2D},
+        {"soilt", continuous2D},
+        {"surface_buoyancy_scale", continuous2D},
+        {"surface_eastward_sea_water_velocity", continuous2D},
+        {"surface_emissivity", continuous2D},
+        {"surface_exchange_coefficient_for_heat", continuous2D},
+        {"surface_exchange_coefficient_for_moisture", continuous2D},
+        {"surface_exchange_coefficient_for_momentum", continuous2D},
+        {"surface_northward_sea_water_velocity", continuous2D},
+        {"surface_roughness_length", continuous2D},
+        {"surface_temp_before_moist", continuous2D},
+        {"surface_velocity_scale", continuous2D},
+        {"toa_outgoing_radiance_per_unit_wavenumber", continuous2D},
+        {"totalSnowDepth", continuous2D},
+        {"totalSnowDepth_background_error", continuous2D},
+        {"totalSnowDepthMeters", continuous2D},
+        {"upper_index_where_Kh_greater_than_2", continuous2D},
+        {"vfrac", continuous2D},
+        {"zorl", continuous2D},
+
+        // Categorical fields
+        {"landmask", categorical2D},
+        {"landmask3d", categorical3D},
+        {"slmsk", categorical2D},
+        {"stype", categorical2D},
+        {"vtype", categorical2D},
+      };
+      return additions;
     }
-  }
+
+    // Fields in the JEDI conventions that are on the N+1 interfaces of the N model levels
+    const char * const interfaceLevels[] = {
+      "air_pressure_levels",
+      "geometric_height_of_layer_interfaces",
+      "geopotential_height_levels",
+      "geopotential_levels",
+      "height_above_mean_sea_level_levels",
+      "hydrostatic_exner_levels",
+      "hydrostatic_pressure_levels",
+      "ln_air_pressure_at_interface",
+    };
+
+    // Fields on a fixed number of soil levels
+    const std::pair<const char *, size_t> soilLevels[] = {
+      {"smois", 9},
+      {"soilMoistureVolumetric", 4},
+      {"stc", 4},
+      {"tslb", 9},
+    };
+
+    // CICE per-category sea-ice fields (CICE restarts, io "cice"). The level dimension is a
+    // physical vertical level, so the category is part of the name and the levels are the
+    // thermodynamic layers of ice or snow. With k = 1..number of categories:
+    //
+    //   sea_ice_category<k>_area_fraction           1 level            (CICE aicen)
+    //   sea_ice_category<k>_volume                  1 level            (vicen)
+    //   sea_ice_snow_category<k>_volume             1 level            (vsnon)
+    //   sea_ice_category<k>_surface_temperature     1 level            (Tsfcn)
+    //   sea_ice_category<k>_pond_area_fraction      1 level            (apnd)
+    //   sea_ice_category<k>_pond_depth              1 level            (hpnd)
+    //   sea_ice_category<k>_pond_lid_thickness      1 level            (ipnd)
+    //   sea_ice_category<k>_enthalpy                sea ice layers     (qice001, qice002, ...)
+    //   sea_ice_category<k>_ice_salinity            sea ice layers     (sice001, sice002, ...)
+    //   sea_ice_snow_category<k>_enthalpy           snow layers        (qsno001, ...)
+    //
+    // The layers are top-down, as the MOM6 levels (levels_are_top_down): level 1 is CICE layer 1
+    // (qice001, ...), the top layer of the ice (snow) and the last level is the bottom layer, as
+    // in Icepack (icepack_therm_mushy/bl99: k = 1 top ice layer, k = nilyr bottom ice layer, snow
+    // layers numbered from the top).
+    //
+    // The numbers of categories and layers are set by the geometry ("sea ice categories",
+    // "sea ice layers", "snow layers", see the MOM6 geometry).
+    const char * const seaIceSingleLevel[] = {
+      "_area_fraction", "_volume", "_surface_temperature", "_pond_area_fraction", "_pond_depth",
+      "_pond_lid_thickness",
+    };
+    const char * const seaIceLayers[] = {"_enthalpy", "_ice_salinity"};
+
+    std::string seaIceCategory(const int k) { return "sea_ice_category" + std::to_string(k); }
+    std::string snowCategory(const int k) { return "sea_ice_snow_category" + std::to_string(k); }
+
+  }  // namespace
 
   // -----------------------------------------------------------------------------------------------
 
-  FieldMetadata FieldsMetadata::getFieldMetadata(const std::string &longName) const
+  mist::fmd::Table fieldMetadataTable()
   {
-    // Check that fieldsMetadata_ has longName in the keys and abort if not
-    ASSERT_MSG(fieldsMetadata_.find(longName) != fieldsMetadata_.end(),
-               "FieldMetadata error. Field \"" + longName + "\" not found in map. Ensure that " +
-                   "the field is listed in FieldMetadataDefault.h");
-    // Return Field Metadata
-    return fieldsMetadata_.find(longName)->second;
-  }
+    const Intrinsic continuousModel{ValueType::Continuous, VerticalLevels::Model, Masking::ByGrid};
+    const Intrinsic continuousOne{ValueType::Continuous, VerticalLevels::One, Masking::ByGrid};
 
-  // -----------------------------------------------------------------------------------------------
-
-  std::unordered_map<std::string, size_t> FieldsMetadata::levelsPerVariable() const {
-    std::unordered_map<std::string, size_t> levelsMap;
-    for (const auto &field : fieldsMetadata_) {
-      levelsMap[field.first] = field.second.getNumLevls();
-    }
-    return levelsMap;
-  }
-
-  // -----------------------------------------------------------------------------------------------
-
-  mist::fmd::Table FieldsMetadata::fieldMetadataTable()
-  {
-    // All i-jedi variables, independent of any geometry. The number of model levels only sets the
-    // level counts, which the table doesn't use. The CICE per-category variables are added for up
-    // to maxSeaIceCategories categories; their ice and snow layers are multi-level ("model").
-    const int nlev = 2;
-    std::map<std::string, FieldMetadata> all;
-    setMetadata(all, nlev);
-    eckit::LocalConfiguration seaIce;
-    seaIce.set("sea ice categories", maxSeaIceCategories);
-    seaIce.set("sea ice layers", 2);
-    seaIce.set("snow layers", 2);
-    setMetadataMarine(all, nlev, seaIce);
-
-    const auto & conventions = mist::fmd::conventions();
     mist::fmd::Table table = mist::fmd::Table::fromConventions();
-    for (const auto & [name, meta] : all) {
-      const mist::fmd::ValueType valueType =
-          meta.getDataKind() == "integer"   ? mist::fmd::ValueType::Categorical
-          : meta.getVectType() == "direction" ? mist::fmd::ValueType::Direction
-                                              : mist::fmd::ValueType::Continuous;
-      const mist::fmd::Intrinsic intrinsic{
-          valueType,
-          meta.isSingleLevel() ? mist::fmd::VerticalLevels::One : mist::fmd::VerticalLevels::Model,
-          mist::fmd::Masking::ByGrid};
-      const auto it = conventions.find(name);
-      if (it == conventions.end()) {
-        table.add(name, intrinsic);
-        continue;
+    for (const auto & [name, intrinsic] : additions()) table.add(name, intrinsic);
+
+    // The table is registered before any geometry is built, so it has the sea-ice variables of
+    // every category a geometry may have
+    for (int k = 1; k <= maxSeaIceCategories; ++k) {
+      for (const char * suffix : seaIceSingleLevel) {
+        table.add(seaIceCategory(k) + suffix, continuousOne);
       }
-      // In the conventions: they set the masking, which i-jedi has no entry for; the value type
-      // (kind and vtype) and levels must agree with i-jedi's.
-      const mist::fmd::Intrinsic & conv = it->second;
-      if (conv.valueType != intrinsic.valueType ||
-          conv.verticalLevels != intrinsic.verticalLevels) {
-        throw eckit::UserError("ijedi::FieldsMetadata: variable '" + name + "' has a different "
-                               "kind, vector type or number of levels in FieldsMetadataDefault.h "
-                               "than in the mist field conventions", Here());
+      table.add(snowCategory(k) + "_volume", continuousOne);
+      for (const char * suffix : seaIceLayers) {
+        table.add(seaIceCategory(k) + suffix, continuousModel);
       }
+      table.add(snowCategory(k) + "_enthalpy", continuousModel);
     }
     return table;
+  }
+
+  // -----------------------------------------------------------------------------------------------
+
+  std::unordered_map<std::string, size_t> levelOverrides(const int nLevels,
+                                                         const eckit::Configuration & modelData)
+  {
+    std::unordered_map<std::string, size_t> levels;
+    for (const char * name : interfaceLevels) levels[name] = nLevels + 1;
+    for (const auto & [name, soil] : soilLevels) levels[name] = soil;
+
+    if (modelData.has("sea ice categories")) {
+      const int nCategories = modelData.getInt("sea ice categories");
+      if (nCategories > maxSeaIceCategories) {
+        throw eckit::UserError("ijedi: the geometry has " + std::to_string(nCategories) +
+                               " sea ice categories, more than the field metadata has variables "
+                               "for (maxSeaIceCategories)", Here());
+      }
+      const size_t iceLayers = modelData.getInt("sea ice layers");
+      const size_t snowLayers = modelData.getInt("snow layers");
+      for (int k = 1; k <= nCategories; ++k) {
+        for (const char * suffix : seaIceLayers) levels[seaIceCategory(k) + suffix] = iceLayers;
+        levels[snowCategory(k) + "_enthalpy"] = snowLayers;
+      }
+    }
+    return levels;
+  }
+
+  // -----------------------------------------------------------------------------------------------
+
+  bool isSeaIceLayerVariable(const std::string & name)
+  {
+    for (int k = 1; k <= maxSeaIceCategories; ++k) {
+      for (const char * suffix : seaIceLayers) {
+        if (name == seaIceCategory(k) + suffix) return true;
+      }
+      if (name == snowCategory(k) + "_enthalpy") return true;
+    }
+    return false;
   }
 
   // -----------------------------------------------------------------------------------------------

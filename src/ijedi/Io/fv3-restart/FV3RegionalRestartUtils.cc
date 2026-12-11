@@ -9,6 +9,7 @@
 #include <map>
 #include <numeric>
 #include <string>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -162,11 +163,82 @@ namespace
     return paths;
   }
 
-  int ioFile(const std::string &name, const int nlev, const bool isTracer)
+  bool isTracer(const std::string &name)
+  {
+    static const std::unordered_set<std::string> tracers = {
+      "aerosol_ice_number_concentration",
+      "aerosol_water_number_concentration",
+      "cloud_area_fraction_in_atmosphere_layer",
+      "cloud_droplet_number_concentration",
+      "cloud_ice_number_concentration",
+      "cloud_liquid_ice",
+      "cloud_liquid_water",
+      "convective_cloud_area_fraction",
+      "ech4",
+      "fraction_of_convective_cloud_that_is_ice",
+      "fraction_of_large_scale_cloud_that_is_ice",
+      "graupel",
+      "graupel_number_concentration",
+      "hail",
+      "hail_number_concentration",
+      "initial_mass_fraction_of_convective_cloud_condensate",
+      "initial_mass_fraction_of_large_scale_cloud_condensate",
+      "mass_fraction_of_convective_cloud_ice_water",
+      "mass_fraction_of_convective_cloud_liquid_water",
+      "mass_fraction_of_dust001_in_air",
+      "mass_fraction_of_dust002_in_air",
+      "mass_fraction_of_dust003_in_air",
+      "mass_fraction_of_dust004_in_air",
+      "mass_fraction_of_dust005_in_air",
+      "mass_fraction_of_hydrophilic_black_carbon_in_air",
+      "mass_fraction_of_hydrophilic_organic_carbon_in_air",
+      "mass_fraction_of_hydrophobic_black_carbon_in_air",
+      "mass_fraction_of_hydrophobic_organic_carbon_in_air",
+      "mass_fraction_of_large_scale_cloud_ice_water",
+      "mass_fraction_of_large_scale_cloud_liquid_water",
+      "mass_fraction_of_nitrate001_in_air",
+      "mass_fraction_of_nitrate002_in_air",
+      "mass_fraction_of_nitrate003_in_air",
+      "mass_fraction_of_sea_salt001_in_air",
+      "mass_fraction_of_sea_salt002_in_air",
+      "mass_fraction_of_sea_salt003_in_air",
+      "mass_fraction_of_sea_salt004_in_air",
+      "mass_fraction_of_sea_salt005_in_air",
+      "mass_fraction_of_so2_in_air",
+      "mass_fraction_of_sulfate_in_air",
+      "mole_fraction_of_ozone_in_air",
+      "odd_oxygen_mixing_ratio",
+      "ozone_mass_mixing_ratio",
+      "pm25ac",
+      "pm25at",
+      "pm25co",
+      "rain_number_concentration",
+      "rain_water",
+      "relative_humidity",
+      "saturation_water_vapor_mixing_ratio_wrt_moist_air",
+      "sgs_tke",
+      "snow_number_concentration",
+      "snow_water",
+      "volume_extinction_in_air_due_to_aerosol_particles_lambda1",
+      "volume_extinction_in_air_due_to_aerosol_particles_lambda2",
+      "volume_extinction_in_air_due_to_aerosol_particles_lambda3",
+      "volume_mixing_ratio_of_co",
+      "volume_mixing_ratio_of_hcho",
+      "volume_mixing_ratio_of_no",
+      "volume_mixing_ratio_of_no2",
+      "volume_mixing_ratio_of_o3",
+      "volume_mixing_ratio_of_oh",
+      "water_vapor_mixing_ratio_wrt_dry_air",
+      "water_vapor_mixing_ratio_wrt_moist_air",
+    };
+    return tracers.count(name) > 0;
+  }
+
+  int ioFile(const std::string &name, const int nlev)
   {
     auto contains = [&name](const char *s) { return name.find(s) != std::string::npos; };
     int file = kCore;
-    if (isTracer) file = kTrcr;
+    if (isTracer(name)) file = kTrcr;
     if (nlev == 1) file = kSfcd;
     if (name == psName) file = kSfcd;
     if (name == "geopotential_at_surface") file = kCore;
@@ -393,8 +465,7 @@ namespace
   void createRestartFile(MPI_Comm comm, const std::string &path, const int file,
                          const std::vector<RestartVar> &vars, const size_t vbegin,
                          const size_t vend, const std::vector<int> &types,
-                         const std::vector<uint64_t> &sums, const RegionalGrid &g,
-                         const FieldsMetadata &fmd, MPI_Info info)
+                         const std::vector<uint64_t> &sums, const RegionalGrid &g, MPI_Info info)
   {
     int ncid;
     ncCheck(comm, nc_create_par(path.c_str(), NC_CLOBBER | NC_NETCDF4, MPI_COMM_SELF, info, &ncid),
@@ -442,7 +513,6 @@ namespace
       ncCheck(comm, nc_def_var_chunking(ncid, varid, NC_CHUNKED, chunks.data()),
               "nc_def_var_chunking", var.ioName, path);
       putText(comm, ncid, varid, "long_name", var.field, path);
-      putText(comm, ncid, varid, "units", fmd.getFieldMetadata(var.field).getVarUnits(), path);
       putText(comm, ncid, varid, "checksum", checksumString(sums[v - vbegin]), path);
     }
     ncCheck(comm, nc_enddef(ncid), "nc_enddef", "-", path);
@@ -459,7 +529,7 @@ namespace
 
   void addMissingVariables(MPI_Comm comm, const std::string &path,
                            const std::vector<RestartVar> &vars, const size_t vbegin,
-                           const size_t vend, const RegionalGrid &g, const FieldsMetadata &fmd)
+                           const size_t vend, const RegionalGrid &g)
   {
     int ncid;
     ncCheck(comm, nc_open(path.c_str(), NC_WRITE, &ncid), "nc_open (add variables)", "-", path);
@@ -535,7 +605,6 @@ namespace
                 "nc_def_var_chunking", var.ioName, path);
       }
       putText(comm, ncid, varid, "long_name", var.field, path);
-      putText(comm, ncid, varid, "units", fmd.getFieldMetadata(var.field).getVarUnits(), path);
     }
     ncCheck(comm, nc_enddef(ncid), "nc_enddef", "-", path);
     for (size_t v = vbegin; v < vend; ++v)
