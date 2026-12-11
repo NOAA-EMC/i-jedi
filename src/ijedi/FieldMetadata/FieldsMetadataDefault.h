@@ -887,6 +887,14 @@ namespace ijedi
     md.vtype = "magnitude";
     addFieldMetadata(fieldsmetadata, nlev, md);
 
+    md.longName = "latitude";
+    md.units = "degrees_north";
+    md.kind = "double";
+    md.tracer = "false";
+    md.levels = "1";
+    md.vtype = "magnitude";
+    addFieldMetadata(fieldsmetadata, nlev, md);
+
     md.longName = "layer_thickness";
     md.units = "m";
     md.kind = "double";
@@ -908,6 +916,14 @@ namespace ijedi
     md.kind = "double";
     md.tracer = "false";
     md.levels = "half";
+    md.vtype = "magnitude";
+    addFieldMetadata(fieldsmetadata, nlev, md);
+
+    md.longName = "longitude";
+    md.units = "degrees_east";
+    md.kind = "double";
+    md.tracer = "false";
+    md.levels = "1";
     md.vtype = "magnitude";
     addFieldMetadata(fieldsmetadata, nlev, md);
 
@@ -1251,7 +1267,7 @@ namespace ijedi
     md.units = "none";
     md.kind = "double";
     md.tracer = "false";
-    md.levels = "full";
+    md.levels = "1";
     md.vtype = "magnitude";
     addFieldMetadata(fieldsmetadata, nlev, md);
 
@@ -1892,7 +1908,7 @@ namespace ijedi
     md.units = "none";
     md.kind = "double";
     md.tracer = "false";
-    md.levels = "full";
+    md.levels = "1";
     md.vtype = "magnitude";
     addFieldMetadata(fieldsmetadata, nlev, md);
 
@@ -1900,7 +1916,7 @@ namespace ijedi
     md.units = "none";
     md.kind = "double";
     md.tracer = "false";
-    md.levels = "full";
+    md.levels = "1";
     md.vtype = "magnitude";
     addFieldMetadata(fieldsmetadata, nlev, md);
 

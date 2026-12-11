@@ -84,6 +84,9 @@ namespace ijedi
     // Build GeometryData
     geomData_.reset(new oops::GeometryData(functionspace_, fields_, levelsAreTopDown_, comm));
 
+    // Grid properties for the field metadata of the State and Increment fields (mask, surface)
+    setGridProperties(geometryImpl_->gridProperties());
+
     // Enable grid-point iteration. Default of 2 (whole columns) is what
     // oops::VerticalLocEV relies on when populating its eigenvectors.
     const int iteratorDimension = geomConf.getInt("iterator dimension", 2);

@@ -1,6 +1,12 @@
 #include "ijedi/Io/unstructured/IoUnstructured.h"
 
+#include <string>
 #include <vector>
+
+#include "atlas/array.h"
+#include "atlas/field.h"
+
+#include "oops/base/Variables.h"
 
 #include "oops/util/FieldSetHelpers.h"
 #include "oops/util/Logger.h"
@@ -27,22 +33,32 @@ void IoUnstructured::read(atlas::FieldSet &x, const eckit::LocalConfiguration &f
   util::Timer timer(classname(), "read state");
   oops::Log::trace() << classname() << " read state starting" << std::endl;
 
-  // TODO(AS): clean this up once it's more clear where variables vs levels vs metadata
-  // are evolving
-  oops::Variables varsToRead;
+  // Names in the file (renamed through field io names) and level counts of the existing fields
+  std::vector<std::string> fileNames;
+  std::vector<size_t> varSizes;
   for (const auto & field : x) {
-    const std::string & currentVar = field.name();
-    if (fileionames.has(currentVar)) {
-      varsToRead.push_back(fileionames.getString(currentVar));
-    } else {
-      varsToRead.push_back(currentVar);
-    }
+    fileNames.push_back(fileionames.getString(field.name(), field.name()));
+    varSizes.push_back(field.levels());
   }
-  std::vector<size_t> varSizes = geometry_.variableSizes(varsToRead);
-  x.clear();
-  oops::Log::info() << "Reading variables: " << varsToRead << std::endl;
-  util::readFieldSet(geometry_.comm(), geometry_.functionSpace(), varSizes,
-                     varsToRead.variables(), params_.toConfiguration(), x);
+  oops::Log::info() << "Reading variables: " << oops::Variables(fileNames) << std::endl;
+
+  // Read into a temporary fieldset, then copy into the fields of x so that they keep their
+  // names and metadata
+  atlas::FieldSet fileFields;
+  util::readFieldSet(geometry_.comm(), geometry_.functionSpace(), varSizes, fileNames,
+                     params_.toConfiguration(), fileFields);
+  for (size_t jvar = 0; jvar < fileNames.size(); ++jvar) {
+    atlas::Field field = x[jvar];
+    const atlas::Field fileField = fileFields.field(fileNames[jvar]);
+    auto view = atlas::array::make_view<double, 2>(field);
+    const auto fileView = atlas::array::make_view<const double, 2>(fileField);
+    for (atlas::idx_t jnode = 0; jnode < field.shape(0); ++jnode) {
+      for (atlas::idx_t jlev = 0; jlev < field.shape(1); ++jlev) {
+        view(jnode, jlev) = fileView(jnode, jlev);
+      }
+    }
+    field.set_dirty(fileField.dirty());
+  }
   oops::Log::trace() << classname() << " read state done" << std::endl;
 }
 

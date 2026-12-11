@@ -10,6 +10,8 @@
 
 #include "eckit/config/Configuration.h"
 
+#include "mist/utils/FieldMetadata.h"
+
 #include "oops/util/abor1_cpp.h"
 #include "oops/util/Printable.h"
 
@@ -31,6 +33,8 @@ namespace ijedi
     // -------------
     bool getIsTracer() const { return isTracer_; }
     int getNumLevls() const { return numLevls_; }
+    // Whether the variable is declared with one level ("1"), whatever the number of model levels
+    bool isSingleLevel() const { return singleLevel_; }
     std::string getLongName() const { return longName_; }
     std::string getDataKind() const { return dataKind_; }
     std::string getVectType() const { return VectType_; }
@@ -46,9 +50,10 @@ namespace ijedi
 
     // Set number of levels
     // --------------------
-    void setNumLevls(int numLevls) { numLevls_ = numLevls; }
+    void setNumLevls(int numLevls) { numLevls_ = numLevls; singleLevel_ = (numLevls == 1); }
     void setNumLevls(std::string numLevls)
     {
+      singleLevel_ = (numLevls == "1");
       if (numLevls == "full")
       {
         numLevls_ = nlev_;
@@ -108,6 +113,7 @@ namespace ijedi
     std::string longName_;
     std::string dataKind_;
     int numLevls_;
+    bool singleLevel_ = false;
     std::string VectType_;
     bool isTracer_;
 
@@ -164,6 +170,13 @@ namespace ijedi
 
     // Function to return all the long names
     const std::vector<std::string> &getLongNames() const { return longNames_; }
+
+    // The mist field metadata table for i-jedi (see Traits::fieldMetadata): the JEDI conventions
+    // plus every other i-jedi variable, including the CICE per-category sea-ice variables for up
+    // to maxSeaIceCategories categories. Throws if an i-jedi variable that is also in the
+    // conventions disagrees with them (value type or single level).
+    static mist::fmd::Table fieldMetadataTable();
+    static constexpr int maxSeaIceCategories = 10;
 
    private:
     std::map<std::string, FieldMetadata> fieldsMetadata_;

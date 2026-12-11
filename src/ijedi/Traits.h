@@ -2,6 +2,7 @@
 
 #include <string>
 
+#include "ijedi/FieldMetadata/FieldsMetadata.h"
 #include "ijedi/Geometry/Geometry.h"
 #include "ijedi/Increment/Increment.h"
 #include "ijedi/LinearModel/LinearModel.h"
@@ -15,6 +16,7 @@
 #include "mist/base/ModelAuxCovariance.h"
 #include "mist/base/ModelAuxIncrement.h"
 #include "mist/base/ModelData.h"
+#include "mist/utils/FieldMetadata.h"
 
 #include "oops/generic/UnstructuredInterpolator.h"
 
@@ -48,6 +50,9 @@ namespace ijedi
 
     static void registerModels() {}
     static void registerNorms() {}
+
+    // The field metadata table that mist::Run registers
+    static mist::fmd::Table fieldMetadata() { return FieldsMetadata::fieldMetadataTable(); }
   };
 
   struct TraitsAtm

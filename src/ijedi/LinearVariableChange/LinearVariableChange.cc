@@ -7,6 +7,8 @@
 
 #include "ijedi/LinearVariableChange/LinearVariableChange.h"
 
+#include "atlas/field.h"
+
 #include "ijedi/Geometry/Geometry.h"
 #include "ijedi/State/State.h"
 #include "ijedi/VariableChange/VaderCookbook.h"
@@ -38,11 +40,14 @@ LinearVariableChange::LinearVariableChange(const Geometry & geometry,
 }
 
 void LinearVariableChange::changeVarTraj(const State & xx, const oops::Variables & vars) {
-  // Some Vader recipes need geometry-sourced ingredient fields that are not
-  // state variables; inject them into a working copy of the trajectory before
-  // setting the linearization point.
+  // Some Vader recipes need geometry fields that are not state variables: add them to a copy
+  // of the trajectory, through fromFieldSet so that its variables and field metadata stay in
+  // sync, before setting the linearization point.
   State traj(xx);
-  geom_.addVaderIngredients(traj.fieldSet());
+  atlas::FieldSet fset;
+  traj.toFieldSet(fset);
+  geom_.addVaderIngredients(fset);
+  traj.fromFieldSet(fset);
   mist::LinearVariableChange::changeVarTraj(traj, vars);
 }
 
