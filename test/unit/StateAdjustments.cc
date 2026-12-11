@@ -11,6 +11,7 @@
 #include "atlas/array.h"
 #include "atlas/field.h"
 #include "eckit/config/LocalConfiguration.h"
+#include "eckit/config/YAMLConfiguration.h"
 #include "eckit/testing/Test.h"
 
 #include "ijedi/FieldMetadata/FieldsMetadata.h"
@@ -118,6 +119,52 @@ CASE("stateAdjustments/no_rules_no_changes") {
     EXPECT(value(f.state, "water_vapor_mixing_ratio_wrt_moist_air", 0, 1) == -1e-4);
     EXPECT(value(f.state, "air_temperature_at_2m", 0) == 295.0);
   }
+}
+
+CASE("stateAdjustments/yaml_rules_for_geometry_without_defaults") {
+  const eckit::YAMLConfiguration geomConf(std::string(R"(
+geometry_type: atlas
+state adjustments:
+  clip incremented tracers: true
+  near-surface updates:
+  - surface field: air_temperature_at_2m
+    increment field: air_temperature
+)"));
+  Fields f;
+  ijedi::adjustStateAfterIncrement(ijedi::stateAdjustmentRules("atlas", geomConf), fieldsMeta(),
+                                   true, f.state, f.dx);
+  EXPECT(value(f.state, "water_vapor_mixing_ratio_wrt_moist_air", 0, 1) == 0.0);
+  EXPECT(value(f.state, "air_temperature_at_2m", 0) == 295.0 + 1.5);
+  // Not listed in the yaml rules: unchanged
+  EXPECT(value(f.state, "eastward_wind_at_surface", 0) == 1.0);
+}
+
+CASE("stateAdjustments/yaml_rules_replace_defaults") {
+  // An empty section turns off the fv3 defaults
+  const eckit::YAMLConfiguration geomConf(std::string("state adjustments: {}"));
+  Fields f;
+  ijedi::adjustStateAfterIncrement(ijedi::stateAdjustmentRules("fv3", geomConf), fieldsMeta(),
+                                   true, f.state, f.dx);
+  EXPECT(value(f.state, "water_vapor_mixing_ratio_wrt_moist_air", 0, 1) == -1e-4);
+  EXPECT(value(f.state, "air_temperature_at_2m", 0) == 295.0);
+}
+
+CASE("stateAdjustments/no_yaml_rules_uses_defaults") {
+  const eckit::YAMLConfiguration geomConf(std::string("geometry_type: fv3"));
+  Fields f;
+  ijedi::adjustStateAfterIncrement(ijedi::stateAdjustmentRules("fv3", geomConf), fieldsMeta(),
+                                   true, f.state, f.dx);
+  EXPECT(value(f.state, "water_vapor_mixing_ratio_wrt_moist_air", 0, 1) == 0.0);
+  EXPECT(value(f.state, "air_temperature_at_2m", 0) == 295.0 + 1.5);
+}
+
+CASE("stateAdjustments/yaml_rules_need_increment_field") {
+  const eckit::YAMLConfiguration geomConf(std::string(R"(
+state adjustments:
+  near-surface updates:
+  - surface field: air_temperature_at_2m
+)"));
+  EXPECT_THROWS(ijedi::stateAdjustmentRules("atlas", geomConf));
 }
 
 }  // namespace
