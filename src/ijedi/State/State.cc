@@ -13,8 +13,10 @@
 #include "eckit/exception/Exceptions.h"
 #include "ijedi/Geometry/Geometry.h"
 #include "ijedi/Increment/Increment.h"
+#include "ijedi/ModelData/ModelData.h"
+#include "ijedi/State/StateAdjustments.h"
 #include "ijedi/Utilities/PrintHelper.h"
-#include "mist/base/ModelData.h"
+#include "mist/utils/Geometry.h"
 #include "oops/base/Variables.h"
 #include "oops/util/DateTime.h"
 #include "oops/util/Logger.h"
@@ -164,6 +166,15 @@ namespace ijedi {
   {
     addIncrementFields(dx);
 
+    // Model-specific adjustments, with the increment on this state's grid
+    if (mist::isGridUidEqual(geometryData().functionSpace(), dx.geometryData().functionSpace()))
+    {
+      adjustStateAfterIncrement(geom_, fieldSet(), dx.fieldSet());
+    } else {
+      const Increment dxHere(geom_, dx);
+      adjustStateAfterIncrement(geom_, fieldSet(), dxHere.fieldSet());
+    }
+
     // Ensure pressure variables are consistent across the final state
     // ---------------------------------------------------------------
 
@@ -173,7 +184,7 @@ namespace ijedi {
       cookbookConfig.set(entry.first, entry.second);
     }
     vaderConfig.set(vader::configCookbookKey, cookbookConfig);
-    vaderConfig.set(vader::configModelVarsKey, mist::ModelData(geom_).modelData());
+    vaderConfig.set(vader::configModelVarsKey, ModelData(geom_).modelData());
     vader::Vader vader(vader::VaderParameters{}, vaderConfig);
 
     // Get (potentially non-unique) set of minimum required variables

@@ -34,13 +34,8 @@ namespace ijedi
     // Set up levels information for each variable using the fields metadata
     levelsPerVariable_ = fieldsMeta_->levelsPerVariable();
 
-<<<<<<< HEAD
-    // Expose Geometry member data to downstream components such as Vader recipes.
-    modelData_.set("levels_are_top_down", levelsAreTopDown_);
     modelData_.set("radians_to_degrees", getConstant("radians_to_degrees"));
 
-=======
->>>>>>> develop
     // Reference pressure column used by vertical localization, now chosen by "vertical
     // coordinate source". The default prefers one published by the model geometry (which can
     // follow that model's own mid-layer convention, see GeometryFV3), then mist's generic
@@ -73,6 +68,10 @@ namespace ijedi
       verticalCoord_.resize(nLevels());
       std::iota(verticalCoord_.begin(), verticalCoord_.end(), 0.0);
     }
+
+    // State adjustments after adding an increment: the defaults of the geometry type, or the
+    // optional "state adjustments" section
+    adjustmentRules_ = stateAdjustmentRules(type_, geomConf);
 
     // Build GeometryData
     geomData_.reset(new oops::GeometryData(functionspace_, fields_, levelsAreTopDown(), comm));
