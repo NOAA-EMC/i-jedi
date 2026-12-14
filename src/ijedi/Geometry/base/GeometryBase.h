@@ -54,11 +54,11 @@ namespace ijedi
     virtual void addModelVaderIngredients(const atlas::FieldSet & geomFields,
                                           atlas::FieldSet & fset, int nlevels) const {}
 
+   protected:
     /// \brief Add "observable_domain_mask" from the geometry field if present, else 0.
     static void addObservableDomainMask(const atlas::FieldSet & geomFields,
                                         atlas::FieldSet & fset);
 
-   protected:
     /// \brief Add single-level "longitude"/"latitude" ingredient fields to
     ///        \p fset, sourced from its own function space, so any model can
     ///        opt in regardless of how its geometry names coordinate fields.
