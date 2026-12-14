@@ -414,12 +414,25 @@ namespace ijedi
       }
     }
 
+    // observable_domain_mask for the online domain check: bdyMaskCell (0 in the interior, up to
+    // 7 at the regional boundary), as mpas-jedi; global meshes have none and get 0
+    atlas::Field domainMask = functionSpace.createField<double>(
+        atlas::option::name("observable_domain_mask") | atlas::option::levels(1));
+    auto domainMaskView = atlas::array::make_view<double, 2>(domainMask);
+    domainMaskView.assign(0.0);
+    if (file.hasVar("bdyMaskCell")) {
+      const std::vector<double> bdyMaskCell = readCellRows(file, "bdyMaskCell", localCells, 1);
+      for (size_t i = 0; i < nLocalCells; ++i) domainMaskView(i, 0) = bdyMaskCell[i];
+    }
+
     atlas::FieldSet haloFields;
     haloFields.add(area);
     haloFields.add(vertCoord);
+    haloFields.add(domainMask);
     functionSpace.haloExchange(haloFields);
     fieldSet.add(area);
     fieldSet.add(vertCoord);
+    fieldSet.add(domainMask);
 
     // Print message
     // -------------
