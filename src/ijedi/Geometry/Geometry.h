@@ -59,7 +59,10 @@ namespace ijedi
     // variables. All sourcing is model-specific, via the per-model hook
     // GeometryBase::addModelVaderIngredients (default no-op).
     void addVaderIngredients(atlas::FieldSet &fset) const
-      { geometryImpl_->addModelVaderIngredients(fields(), fset, nLevels()); }
+    {
+      geometryImpl_->addModelVaderIngredients(fields(), fset, nLevels());
+      GeometryBase::addObservableDomainMask(fields(), fset);
+    }
 
     // Model-specific implementation, for model IO that needs more than the
     // generic fieldset (e.g. the MOM6 structured decomposition).
