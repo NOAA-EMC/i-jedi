@@ -99,7 +99,7 @@ CASE("stateAdjustments/near_surface_fields_use_first_level_bottom_up") {
 }
 
 CASE("stateAdjustments/no_rules_no_changes") {
-  // Models without rules (e.g. mom6: sea_water_potential_temperature is a tracer)
+  // Models without rules
   for (const std::string type : {"mom6", "atlas"}) {
     Fields f;
     ijedi::adjustStateAfterIncrement(ijedi::stateAdjustmentRules(type), true, f.state, f.dx);
@@ -123,6 +123,8 @@ state adjustments:
                                    f.state, f.dx);
   EXPECT(value(f.state, "water_vapor_mixing_ratio_wrt_moist_air", 0, 1) == 0.0);
   EXPECT(value(f.state, "air_temperature_at_2m", 0) == 295.0 + 1.5);
+  // Not an atmospheric tracer, so not clipped
+  EXPECT(value(f.state, "sea_water_potential_temperature", 0, 0) == -1.5);
   // Not listed in the yaml rules: unchanged
   EXPECT(value(f.state, "eastward_wind_at_surface_adjacent_layer", 0) == 1.0);
 }
