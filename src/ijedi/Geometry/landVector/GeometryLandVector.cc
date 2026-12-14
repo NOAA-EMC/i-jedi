@@ -174,15 +174,9 @@ GeometryLandVector::GeometryLandVector(const eckit::Configuration &config,
     global_pts[i] = atlas::PointXY(lons[i], lats[i]);
   }
 
-  size_t points_per_rank = num_points / nproc;
-  size_t remainder = num_points % nproc;
-  
-  size_t start_idx = my_rank * points_per_rank + std::min<size_t>(my_rank, remainder);
-  size_t local_count = points_per_rank + (my_rank < remainder ? 1 : 0);
-
   // Assign balanced chunks across MPI ranks
+  // using equal regions partitioner--faster than custom partitioning
   std::vector<int> rank_owning(num_points, 0);
-  // use equal regions partitioner--saves time during interpolation
   atlas::UnstructuredGrid ugrid(global_pts);
   atlas::grid::Partitioner partitioner("equal_regions");
   atlas::grid::Distribution dist(ugrid, partitioner);
