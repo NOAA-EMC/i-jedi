@@ -117,15 +117,6 @@ struct Fv3Corner {
   int j;
 };
 
-struct Fv3StepState {
-  int t;
-  int i;
-  int j;
-  int di;
-  int dj;
-  bool valid;
-};
-
 // -----------------------------------------------------------------------------
 GeometryLandVector::GeometryLandVector(const eckit::Configuration &config,
                                        const eckit::mpi::Comm &comm,
