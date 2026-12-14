@@ -76,8 +76,6 @@
 #include <netcdf.h>
 
 #include "ijedi/Geometry/landVector/GeometryLandVector.h"
-//#include "ijedi/Geometry/landVector/GeometryLandVector_Utils.hpp"
-//using namespace landVectorUtils;
 
 static inline void nc_rc(const int return_code, const std::string & operation) {
   if (return_code != NC_NOERR) {
@@ -175,10 +173,6 @@ GeometryLandVector::GeometryLandVector(const eckit::Configuration &config,
   for (size_t i = 0; i < num_points; ++i) {
     global_pts[i] = atlas::PointXY(lons[i], lats[i]);
   }
-
-  // Sort points using Hilbert curve
-  // Warning: only if also sorting other coord vars--tile, i, j
-  // sortLandPointsByHilbert(global_pts);    //TODO: Sort corresponding elevation  
 
   size_t points_per_rank = num_points / nproc;
   size_t remainder = num_points % nproc;
