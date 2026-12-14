@@ -46,6 +46,16 @@ observations:
       observation vertical coordinate: pressure
       observation vertical coordinate group: MetaData
       interpolation method: log-linear
+    obs filters:
+    - filter: Bounds Check
+      filter variables:
+      - name: windEastward
+      - name: windNorthward
+      - name: airTemperature
+      test variables:
+      - name: GeoVaLs/observable_domain_mask
+      minvalue: 0.0
+      maxvalue: 0.5
 
 test:
   reference filename: testref/hofx3d-fv3.test
