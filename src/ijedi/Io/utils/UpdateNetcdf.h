@@ -11,8 +11,9 @@ namespace ijedi {
 
 /// How the nodes and levels of a FieldSet map to the dimensions of a NetCDF variable.
 struct NetcdfLayout {
-  /// File dimensions of the horizontal position, outer to inner: the atlas global index - 1 of a
-  /// node is its C-order flat index over them, e.g. {"nj", "ni"} (MOM6, CICE),
+  /// File dimensions of the horizontal position, outer to inner: the grid index - 1 of a
+  /// node (see GridIndex.h; the atlas global index by default) is its C-order flat index over
+  /// them, e.g. {"nj", "ni"} (MOM6, CICE),
   /// {"tile", "yaxis_1", "xaxis_1"} (FV3 cubed sphere) or {"nCells"} (MPAS).
   std::vector<std::string> horizontalDims;
   /// File dimensions holding the levels of a field, outer to inner (their sizes multiply to the

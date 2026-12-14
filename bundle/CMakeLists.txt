@@ -30,7 +30,7 @@ option(CLONE_MIST "Clone mist with ecbuild" ON)
 
 ecbuild_bundle(PROJECT eckit GIT "https://github.com/ecmwf/eckit.git" TAG 1.16.0)
 ecbuild_bundle(PROJECT fckit GIT "https://github.com/ecmwf/fckit.git" TAG 0.9.2)
-ecbuild_bundle(PROJECT atlas GIT "https://github.com/ecmwf/atlas.git" TAG 0.44.1)
+ecbuild_bundle(PROJECT atlas GIT "https://github.com/ecmwf/atlas.git" TAG 0.46.0)
 
 # ===============================================================================
 # optional test data (needed first since other bundles check for data)

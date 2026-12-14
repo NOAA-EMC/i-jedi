@@ -90,7 +90,7 @@ namespace ijedi
 
     int npx = geomVariables.getInt("npx");
     int npy = geomVariables.getInt("npy");
-    numberLevels = geomVariables.getInt("nLevels");
+    numberLevels = geomVariables.getInt("npz");
     int ntiles = geomVariables.getInt("ntiles");
 
     int layout_x = geomVariables.getInt("layout_x");

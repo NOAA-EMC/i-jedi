@@ -103,6 +103,32 @@ namespace ijedi
         "fields to write",
         "names of fields to write",
         this};
+
+      // Regional (single tile) restarts through the C++ path without FMS, a port of the fv3-jedi
+      // use_fms_lib: false path. The options below apply to it only.
+      oops::Parameter<bool> regional_restart{"regional restart",
+                                             "read and write regional restarts without FMS",
+                                             false, this};
+
+      // Write values into pre-existing restart files instead of recreating them
+      oops::Parameter<bool> write_into_existing_files{"write into existing files",
+                                                      "write into existing files",
+                                                      false, this};
+
+      // Precision of the variables of new files: native, 32bit or 64bit
+      oops::Parameter<std::string> default_output_precision{"default output precision",
+                                                            "native, 32bit or 64bit",
+                                                            "native", this};
+
+      // Tunable for Lustre file systems
+      oops::Parameter<int> lustre_stripe_size{"lustre stripe size",
+                                              "lustre stripe size in bytes",
+                                              1048576, this};
+
+      // Upper limit on the number of slabs scattered or gathered at once; 0 = one per node
+      oops::Parameter<int> max_io_batch_size{"max io batch size",
+                                             "maximum number of slabs in flight",
+                                             0, this};
   };
 
   // -------------------------------------------------------------------------------------------------

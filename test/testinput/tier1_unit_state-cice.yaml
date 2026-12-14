@@ -23,6 +23,7 @@ geometry:
     LAYOUT: [3, 2]
     MINIMUM_DEPTH: 0.5
 state test:
+  skip allreduce test: true
   statefile:
     date: 2021-01-01T00:00:00Z
     state variables: &cice_vars

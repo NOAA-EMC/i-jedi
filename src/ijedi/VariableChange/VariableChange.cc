@@ -8,37 +8,19 @@
 #include "ijedi/VariableChange/VariableChange.h"
 
 #include "eckit/config/Configuration.h"
-#include "eckit/config/LocalConfiguration.h"
-#include "ijedi/VariableChange/VaderCookbook.h"
 #include "ijedi/Geometry/Geometry.h"
+#include "ijedi/ModelData/ModelData.h"
 #include "ijedi/State/State.h"
-#include "mist/base/ModelData.h"
 #include "oops/base/Variables.h"
 #include "oops/util/Logger.h"
-#include "vader/vader.h"
 
 namespace ijedi {
 
 VariableChange::VariableChange(const eckit::Configuration & varchangeConfig,
-                               const Geometry & geometry) : geom_(geometry) {
+                               const Geometry & geometry)
+    : mist::VariableChange(varchangeConfig, geometry, ModelData(geometry, varchangeConfig)),
+      geom_(geometry) {
   oops::Log::trace() << "ijedi::VariableChange::VariableChange starting" << std::endl;
-  eckit::LocalConfiguration configCookbook{};
-  // If config has "vader custom cookbook" then use that, else use default
-  if (varchangeConfig.has("vader custom cookbook")) {
-    configCookbook = varchangeConfig.getSubConfiguration("vader custom cookbook");
-  } else {
-    const auto cb = ijedi::vaderDefaultCookbook();
-    for (const auto & [key, val] : cb) {
-      configCookbook.set(key, val);
-    }
-  }
-  eckit::LocalConfiguration config{};
-  config.set(vader::configCookbookKey, configCookbook);
-  // Set up model data for cookbook
-  auto configModelData = mist::ModelData(geometry).modelData();
-  config.set(vader::configModelVarsKey, configModelData);
-
-  varchange_ = std::make_unique<mist::VaderVariableChange>(config);
   oops::Log::trace() << "ijedi::VariableChange::VariableChange done" << std::endl;
 }
 
@@ -56,7 +38,7 @@ void VariableChange::changeVar(State & xx, const oops::Variables & vars) const {
     geom_.addVaderIngredients(xx.fieldSet());
   }
 
-  varchange_->changeVar(xx, vars);
+  mist::VariableChange::changeVar(xx, vars);
   xx.setAtlasFieldMetadata();
   oops::Log::trace() << "ijedi::VariableChange::changeVar done" << std::endl;
 }
