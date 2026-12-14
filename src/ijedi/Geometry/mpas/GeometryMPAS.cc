@@ -468,4 +468,13 @@ namespace ijedi
 
   // -----------------------------------------------------------------------------------------------
 
+  void GeometryMPAS::addModelVaderIngredients(const atlas::FieldSet &geomFields,
+                                              atlas::FieldSet &fset, int /*nlevels*/) const
+  {
+    // observable_domain_mask for the online domain check: bdyMaskCell, as in mpas-jedi
+    addObservableDomainMask(geomFields, fset);
+  }
+
+  // -----------------------------------------------------------------------------------------------
+
 }  // namespace ijedi

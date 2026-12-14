@@ -28,6 +28,8 @@ namespace ijedi
                  atlas::FunctionSpace &, atlas::FieldSet &, bool &, int &);
     void print(std::ostream &) const override;
     std::vector<double> verticalCoord(std::string &) const override;
+    void addModelVaderIngredients(const atlas::FieldSet &, atlas::FieldSet &,
+                                  int) const override;
 
    private:
     std::string printMessage_;
