@@ -322,7 +322,9 @@ namespace ijedi
           const int *firstValid = std::find_if(cov, cov + vertexDegree,
                                                [](int cell) { return cell > 0; });
           if (owner[*firstValid - 1] != rank || bdyMaskVertex[v] == 7) continue;
-          if (std::any_of(cov, cov + vertexDegree, [](int cell) { return cell <= 0; })) continue;
+          const bool hasOutsideCell = std::any_of(cov, cov + vertexDegree,
+                                                  [](int cell) { return cell <= 0; });
+          if (hasOutsideCell) continue;
           triNodes.push_back({cov[0], cov[1], cov[2]});  // global cell index = MPAS cell ID
           triGlobalIndices.push_back(v + 1);              // global vertex ID
         }
