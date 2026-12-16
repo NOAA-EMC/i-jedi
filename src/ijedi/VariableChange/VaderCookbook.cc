@@ -39,14 +39,27 @@ static std::map<std::string, std::vector<std::string>> cookbook() {
       {"saturation_water_vapor_mixing_ratio_wrt_moist_air", {"SaturationSpecificHumidity_A"}},
       // phi_e from phi tv ln(p) and ln(pe)
       {"geopotential_levels",                  {"GeopotentialLevels_A"}},
-      // z: from phi
-      {"geopotential_height",                  {"GeopotentialHeight_A"}},
+      // z: by hydrostatic integration from p, pe, t, r, tv and z_surf (no i-jedi model
+      //    holds phi); from phi
+      {"geopotential_height",                  {"GeopotentialHeight_B",
+                                                "GeopotentialHeight_A"}},
       // z_surf: from phi_surf
       {"geopotential_height_at_surface",       {"GeopotentialHeightAtSurface_A"}},
       // ze: from phi_e
       {"geopotential_height_levels",           {"GeopotentialHeightLevels_A"}},
       // h_amsl: from z_surf
       {"height_above_mean_sea_level_at_surface",  {"HeightAboveMeanSeaLevelAtSurface_A"}},
+      // h_amsl: from z
+      {"height_above_mean_sea_level",             {"HeightAboveMeanSeaLevel_A"}},
+      // tropopause pressure: from p, t and z
+      {"tropopause_pressure",                     {"TropopausePressure_A"}},
+      // GSI snow water equivalent: from sheleg, with fill values set to zero
+      {"gsi_snow_water_equivalent",               {"GsiSnowWaterEquivalent_A"}},
+      // GSI surface type: from slmsk and the GSI snow water equivalent
+      {"gsi_surface_type_index",                  {"GsiSurfaceTypeIndex_A"}},
+      // water and land fractions: from the GSI surface type (and vtype, stype for land)
+      {"water_area_fraction",                     {"WaterAreaFraction_B"}},
+      {"land_area_fraction",                      {"LandAreaFraction_B"}},
       // pt: from t and pkz, from t and ps
       {"air_potential_temperature",               {"AirPotentialTemperature_B",
                                                    "AirPotentialTemperature_A"}},
@@ -80,6 +93,14 @@ namespace ijedi {
 
 std::map<std::string, std::vector<std::string>> vaderDefaultCookbook() {
   return detail::cookbook();
+}
+
+std::map<std::string, eckit::LocalConfiguration> vaderDefaultRecipeParameters() {
+  // Integrate geopotential height with the plain hypsometric equation, without vader's empirical
+  // compressibility correction, as RDASApp's fv3-jedi and i-jedi cookbooks do.
+  eckit::LocalConfiguration geopotentialHeight;
+  geopotentialHeight.set("use empirical formula", false);
+  return {{"GeopotentialHeight_B", geopotentialHeight}};
 }
 
 }  // namespace ijedi

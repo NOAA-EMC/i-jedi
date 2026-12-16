@@ -29,10 +29,12 @@ class ModelData : public mist::ModelData {
   ModelData(const Geometry &, const eckit::Configuration &);
 
   mist::VaderCookbook vaderCookbook() const override;
+  mist::VaderRecipeParameters vaderRecipeParameters() const override;
   mist::VaderConstants vaderConstants() const override;
 
  private:
   mist::VaderCookbook cookbook_;
+  mist::VaderRecipeParameters recipeParameters_;
 };
 
 }  // namespace ijedi
