@@ -65,6 +65,7 @@ namespace ijedi
         {"smois", continuous3D},
         {"soilMoistureVolumetric", continuous3D},
         {"stc", continuous3D},
+        {"slc", continuous3D},
         {"transmittances_of_atmosphere_layer", continuous3D},
         {"tslb", continuous3D},
         {"volume_mixing_ratio_of_co", continuous3D},
@@ -187,6 +188,7 @@ namespace ijedi
       {"smois", 9},
       {"soilMoistureVolumetric", 4},
       {"stc", 4},
+      {"slc", 4},
       {"tslb", 9},
     };
 
