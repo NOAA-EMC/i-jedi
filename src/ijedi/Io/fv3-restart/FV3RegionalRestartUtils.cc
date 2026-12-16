@@ -17,6 +17,7 @@
 #include "oops/util/abor1_cpp.h"
 #include "oops/util/Logger.h"
 
+#include "ijedi/FieldMetadata/FieldsMetadata.h"
 #include "ijedi/Geometry/Geometry.h"
 #include "ijedi/Io/fv3-restart/IoFV3Restart.h"
 
@@ -162,11 +163,11 @@ namespace
     return paths;
   }
 
-  int ioFile(const std::string &name, const int nlev, const bool isTracer)
+  int ioFile(const std::string &name, const int nlev)
   {
     auto contains = [&name](const char *s) { return name.find(s) != std::string::npos; };
     int file = kCore;
-    if (isTracer) file = kTrcr;
+    if (isTracer(name)) file = kTrcr;
     if (nlev == 1) file = kSfcd;
     if (name == psName) file = kSfcd;
     if (name == "geopotential_at_surface") file = kCore;
@@ -393,8 +394,7 @@ namespace
   void createRestartFile(MPI_Comm comm, const std::string &path, const int file,
                          const std::vector<RestartVar> &vars, const size_t vbegin,
                          const size_t vend, const std::vector<int> &types,
-                         const std::vector<uint64_t> &sums, const RegionalGrid &g,
-                         const FieldsMetadata &fmd, MPI_Info info)
+                         const std::vector<uint64_t> &sums, const RegionalGrid &g, MPI_Info info)
   {
     int ncid;
     ncCheck(comm, nc_create_par(path.c_str(), NC_CLOBBER | NC_NETCDF4, MPI_COMM_SELF, info, &ncid),
@@ -442,7 +442,6 @@ namespace
       ncCheck(comm, nc_def_var_chunking(ncid, varid, NC_CHUNKED, chunks.data()),
               "nc_def_var_chunking", var.ioName, path);
       putText(comm, ncid, varid, "long_name", var.field, path);
-      putText(comm, ncid, varid, "units", fmd.getFieldMetadata(var.field).getVarUnits(), path);
       putText(comm, ncid, varid, "checksum", checksumString(sums[v - vbegin]), path);
     }
     ncCheck(comm, nc_enddef(ncid), "nc_enddef", "-", path);
@@ -459,7 +458,7 @@ namespace
 
   void addMissingVariables(MPI_Comm comm, const std::string &path,
                            const std::vector<RestartVar> &vars, const size_t vbegin,
-                           const size_t vend, const RegionalGrid &g, const FieldsMetadata &fmd)
+                           const size_t vend, const RegionalGrid &g)
   {
     int ncid;
     ncCheck(comm, nc_open(path.c_str(), NC_WRITE, &ncid), "nc_open (add variables)", "-", path);
@@ -535,7 +534,6 @@ namespace
                 "nc_def_var_chunking", var.ioName, path);
       }
       putText(comm, ncid, varid, "long_name", var.field, path);
-      putText(comm, ncid, varid, "units", fmd.getFieldMetadata(var.field).getVarUnits(), path);
     }
     ncCheck(comm, nc_enddef(ncid), "nc_enddef", "-", path);
     for (size_t v = vbegin; v < vend; ++v)

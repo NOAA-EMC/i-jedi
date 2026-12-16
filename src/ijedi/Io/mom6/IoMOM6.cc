@@ -157,10 +157,9 @@ namespace ijedi
       readMOM6Netcdf(readFilepaths_, x, fileVarNames, scalings, geom_.getComm());
     }
 
-    // Apply boundary conditions to masked (land) cells: nearest-neighbour
-    // extrapolation for tracers, zero for non-tracers.
-    applyBoundaryConditions(x, geom_.fields().field("mask3d"),
-                          geom_.getFieldMetadata());
+    // Apply boundary conditions to masked (land) cells: nearest-neighbour extrapolation or
+    // zero, depending on the variable (see FillMaskedCells)
+    applyBoundaryConditions(x, geom_.fields().field("mask3d"));
 
     // Per-cell volumes -> thicknesses per ice area (as soca reads the CICE history files)
     divideVolumesByIceFraction(x);

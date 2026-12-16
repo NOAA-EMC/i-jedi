@@ -29,7 +29,7 @@ namespace ijedi
   namespace
   {
   // -------------------------------------------------------------------------------------------------
-  // CICE restart variables of the per-category fields (FieldsMetadataMarine.h): field
+  // CICE restart variables of the per-category fields (FieldsMetadata.cc): field
   // <prefix><k><suffix> is category k of <cice>, or, for a layered quantity, has one level per
   // layer l, category k of <cice><lll>. Level l-1 is CICE layer l, so the levels are top-down
   // (CICE layer 1 is the top layer of the ice or snow), as the MOM6 geometry's levels
@@ -242,7 +242,7 @@ namespace ijedi
 
     // Boundary conditions of masked cells, as for the MOM6 io (the per-category CICE restart
     // fields have none: their masked cells keep the values of the file)
-    applyBoundaryConditions(x, geom_.fields().field("mask3d"), geom_.getFieldMetadata());
+    applyBoundaryConditions(x, geom_.fields().field("mask3d"));
 
     oops::Log::trace() << classname() << " read state done" << std::endl;
   }
