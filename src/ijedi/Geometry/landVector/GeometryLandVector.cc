@@ -89,20 +89,6 @@ static inline void nc_rc(const int return_code, const std::string & operation) {
 namespace ijedi {
 
 // -----------------------------------------------------------------------------
-// POD Struct for transferring halo node metadata between MPI ranks
-// -----------------------------------------------------------------------------
-struct GhostNodeData {
-  atlas::gidx_t globalIdx;
-  int tile;
-  int i;
-  int j;
-  double lon;
-  double lat;
-  atlas::idx_t remoteIdx;
-  int ownerRank;
-};
-
-// -----------------------------------------------------------------------------
 // Helper: Pack (tile, i, j) coordinates into a 64-bit lookup hash key
 // -----------------------------------------------------------------------------
 inline uint64_t pack_tile_ij(int tile, int i, int j) {
@@ -111,7 +97,7 @@ inline uint64_t pack_tile_ij(int tile, int i, int j) {
          static_cast<uint64_t>(j & 0xFFFF);
 }
 
-struct Fv3Corner {
+struct Fv3Index {
   int t;
   int i;
   int j;
@@ -233,11 +219,12 @@ GeometryLandVector::GeometryLandVector(const eckit::Configuration &config,
   // Great-circle distance check on the unit sphere (avoids polar convergence and 0/360 wrap issues)
   // use value that safely allows stretched cubed-sphere corners while rejecting trans-oceanic jumps.
   const double maxEdgeDeg = config.getDouble("maximum_edge_size_deg", 3.0);
+  // chord length of maxEdgeDeg's central angle (squared)
   const double maxChordSq = std::pow(2.0 * std::sin((maxEdgeDeg * M_PI / 180.0) / 2.0), 2);
 
   // Build 1 KDTree per tile (tiles 1..6) containing only that tile's perimeter land cells
   std::array<atlas::util::IndexKDTree, 7> tileBoundaryTrees;
-  std::array<std::vector<Fv3Corner>, 7> tileBoundaryCorners;
+  std::array<std::vector<Fv3Index>, 7> tileBoundaryIndices;
   std::array<std::vector<std::array<double, 3>>, 7> tileBoundaryXYZ;
 
   for (size_t g = 0; g < num_points; ++g) {
@@ -251,7 +238,7 @@ GeometryLandVector::GeometryLandVector(const eckit::Configuration &config,
           std::cos(rlat) * std::cos(rlon),
           std::cos(rlat) * std::sin(rlon),
           std::sin(rlat)});
-      tileBoundaryCorners[bt].push_back({bt, bi, bj});
+      tileBoundaryIndices[bt].push_back({bt, bi, bj});
     }
   }
 
@@ -267,7 +254,8 @@ GeometryLandVector::GeometryLandVector(const eckit::Configuration &config,
     }
   }
 
-  auto find_nearest_foreign_cell = [&](int t, int i, int j) -> std::pair<Fv3Corner, bool> {
+  // closest land node on the neighboring tile
+  auto find_nearest_foreign_cell = [&](int t, int i, int j) -> std::pair<Fv3Index, bool> {
     auto it = globalCoordToIdx.find(pack_tile_ij(t, i, j));
     if (it == globalCoordToIdx.end()) return {{}, false};
     size_t g = it->second;
@@ -278,33 +266,39 @@ GeometryLandVector::GeometryLandVector(const eckit::Configuration &config,
                      std::sin(rlat));
 
     double bestD2 = maxChordSq;
-    Fv3Corner bestCorner{};
+    Fv3Index bestIndex{};
     bool found = false;
 
     for (int ft = 1; ft <= 6; ++ft) {
-      if (ft == t || tileBoundaryXYZ[ft].empty()) continue;
+      if (ft == t || tileBoundaryXYZ[ft].empty()) continue;  //same tile or tile doesn't have boundary land index
       auto nn = tileBoundaryTrees[ft].closestPoint(p0);
       size_t idx = nn.payload();
       double dx = p0[0] - tileBoundaryXYZ[ft][idx][0];
       double dy = p0[1] - tileBoundaryXYZ[ft][idx][1];
       double dz = p0[2] - tileBoundaryXYZ[ft][idx][2];
-      double d2 = dx * dx + dy * dy + dz * dz;
+      // Find shortest great circle chord length over the unit sphere
+      double d2 = dx * dx + dy * dy + dz * dz;         
       if (d2 < bestD2) {
         bestD2 = d2;
-        bestCorner = tileBoundaryCorners[ft][idx];
+        bestIndex = tileBoundaryIndices[ft][idx];
         found = true;
       }
     }
-    return {bestCorner, found};
+    return {bestIndex, found};
   };  
 
+  // Neighboring quad corners of this node's cell (to the right and 'upwrd' of given node)
+  // i,j+1 * i+1, j+1
+  //  *       *
+  // i,j   * i+1,j
+  // We ignore the 3-tile triangle singularity (using only quad cells)
   auto get_fv3_quad_corners = [&](int t, int i, int j)
-      -> std::tuple<Fv3Corner, Fv3Corner, Fv3Corner, bool> {
+      -> std::tuple<Fv3Index, Fv3Index, Fv3Index, bool> {
     // Interior cell (both i+1 and j+1 are <= idxMax)
     if (i < idxMax && j < idxMax) {
-      return {Fv3Corner{t, i + 1, j},
-              Fv3Corner{t, i + 1, j + 1},
-              Fv3Corner{t, i, j + 1},
+      return {Fv3Index{t, i + 1, j},
+              Fv3Index{t, i + 1, j + 1},
+              Fv3Index{t, i, j + 1},
               true};
     }
     // East tile seam (i == idxMax, j < idxMax)
@@ -312,22 +306,21 @@ GeometryLandVector::GeometryLandVector(const eckit::Configuration &config,
       auto [c_SE, ok_SE] = find_nearest_foreign_cell(t, i, j);
       auto [c_NE, ok_NE] = find_nearest_foreign_cell(t, i, j + 1);
       if (!ok_SE || !ok_NE) return {{}, {}, {}, false};
-      return {c_SE, c_NE, Fv3Corner{t, i, j + 1}, true};
+      return {c_SE, c_NE, Fv3Index{t, i, j + 1}, true};
     }
     // North tile seam (j == idxMax, i < idxMax)
     if (j == idxMax && i < idxMax) {
       auto [c_NW, ok_NW] = find_nearest_foreign_cell(t, i, j);
       auto [c_NE, ok_NE] = find_nearest_foreign_cell(t, i + 1, j);
       if (!ok_NW || !ok_NE) return {{}, {}, {}, false};
-      return {Fv3Corner{t, i + 1, j}, c_NE, c_NW, true};
+      return {Fv3Index{t, i + 1, j}, c_NE, c_NW, true};
     }
     // Exact tile corner (i == idxMax && j == idxMax): 3-tile triangle singularity
     return {{}, {}, {}, false};
   };  
 
-  // 5. Determine neighbor nodes required to close boundary quads across FV3 seams
-  std::vector<std::vector<atlas::gidx_t>> requests(nproc);
-
+  // Determine neighbor nodes required to close boundary quads (including across FV3 seams)
+  std::vector<std::vector<atlas::gidx_t>> ghost_indices(nproc);
   for (size_t n = 0; n < ownedCount_; ++n) {
     int t = rank_tiles[n];
     int i = rank_i[n];
@@ -336,7 +329,9 @@ GeometryLandVector::GeometryLandVector(const eckit::Configuration &config,
     auto [c_SE, c_NE, c_NW, valid] = get_fv3_quad_corners(t, i, j);
     if (!valid) continue;
 
-    const std::array<Fv3Corner, 3> corners = {c_SE, c_NE, c_NW};
+    const std::array<Fv3Index, 3> corners = {c_SE, c_NE, c_NW};
+    // if a (valid) neighboring node is owned by different rank, 
+    // add it to ghosts list
     for (const auto& c : corners) {
       uint64_t key = pack_tile_ij(c.t, c.i, c.j);
       auto it = globalCoordToIdx.find(key);
@@ -346,117 +341,44 @@ GeometryLandVector::GeometryLandVector(const eckit::Configuration &config,
 
         if (owner != my_rank) {
           atlas::gidx_t req_gid = static_cast<atlas::gidx_t>(neighbor_g_idx + 1);
-          requests[owner].push_back(req_gid);
+          ghost_indices[owner].push_back(req_gid);
         }
-      } // if (it != globalCoordToIdx.end()) {
+      } 
     }
   }
 
-  // Deduplicate request lists per destination rank
+  // Deduplicate ghost index lists per owner rank
   for (int r = 0; r < nproc; ++r) {
-    std::sort(requests[r].begin(), requests[r].end());
-    requests[r].erase(std::unique(requests[r].begin(), requests[r].end()), requests[r].end());
+    std::sort(ghost_indices[r].begin(), ghost_indices[r].end());
+    ghost_indices[r].erase(std::unique(ghost_indices[r].begin(), ghost_indices[r].end()), ghost_indices[r].end());
   }
 
-  // 6. Non-blocking MPI halo exchange (Phase 1: Exchange node ID requests)
-  std::vector<int> send_req_counts(nproc, 0);
-  for (int r = 0; r < nproc; ++r) {
-    send_req_counts[r] = static_cast<int>(requests[r].size());
-  }
-
-  std::vector<int> recv_req_counts(nproc, 0);
-  comm_.allToAll(send_req_counts, recv_req_counts);
-
-  std::vector<std::vector<atlas::gidx_t>> incoming_requests(nproc);
-  std::vector<eckit::mpi::Request> req_stage1;
-
-  for (int r = 0; r < nproc; ++r) {
-    if (r != my_rank && recv_req_counts[r] > 0) {
-      incoming_requests[r].resize(recv_req_counts[r]);
-      req_stage1.push_back(comm_.iReceive(incoming_requests[r].data(),
-                                         recv_req_counts[r],
-                                         r, /*tag=*/100));
-    }
-  }
-
-  for (int r = 0; r < nproc; ++r) {
-    if (r != my_rank && send_req_counts[r] > 0) {
-      req_stage1.push_back(comm_.iSend(requests[r].data(),
-                                      send_req_counts[r],
-                                      r, /*tag=*/100));
-    }
-  }
-
-  comm_.waitAll(req_stage1);
-
-  // 7. Non-blocking MPI halo exchange (Phase 2: Pack and send ghost node payloads)
-  std::vector<std::vector<GhostNodeData>> outgoing_ghosts(nproc);
-  for (int r = 0; r < nproc; ++r) {
-    if (r == my_rank) continue;
-
-    outgoing_ghosts[r].reserve(recv_req_counts[r]);
-    for (atlas::gidx_t gid : incoming_requests[r]) {
-      size_t g_idx = static_cast<size_t>(gid - 1);
-      GhostNodeData node{};  //{} zero-initialize
-      node.globalIdx = gid;
-      node.tile      = global_tile[g_idx];
-      node.i         = global_i[g_idx];
-      node.j         = global_j[g_idx];
-      node.lon       = global_pts[g_idx].x();
-      node.lat       = global_pts[g_idx].y();
-      node.remoteIdx = static_cast<atlas::idx_t>(ownerLocalIdx[g_idx] + 1);
-      node.ownerRank = my_rank;
-      outgoing_ghosts[r].push_back(node);
-    }
-  }
-
-  std::vector<std::vector<GhostNodeData>> incoming_ghosts(nproc);
-  std::vector<eckit::mpi::Request> req_stage2;
-
-  for (int r = 0; r < nproc; ++r) {
-    if (r != my_rank && send_req_counts[r] > 0) {
-      incoming_ghosts[r].resize(send_req_counts[r]);
-      req_stage2.push_back(comm_.iReceive(
-          reinterpret_cast<char*>(incoming_ghosts[r].data()),
-          static_cast<int>(send_req_counts[r] * sizeof(GhostNodeData)),
-          r, /*tag=*/200));
-    }
-  }
-
-  for (int r = 0; r < nproc; ++r) {
-    if (r != my_rank && recv_req_counts[r] > 0) {
-      req_stage2.push_back(comm_.iSend(
-          reinterpret_cast<const char*>(outgoing_ghosts[r].data()),
-          static_cast<int>(outgoing_ghosts[r].size() * sizeof(GhostNodeData)),
-          r, /*tag=*/200));
-    }
-  }
-
-  comm_.waitAll(req_stage2);
-
-  // 8. Append received ghost/halo nodes to local structures
+  // 6. Append ghost/halo nodes from global arrays
   // Keep track of all global indices already registered locally (both owned and ghosts)
   std::unordered_set<atlas::gidx_t> registeredGidx(globalIdx.begin(), globalIdx.end());
   for (int r = 0; r < nproc; ++r) {
-    for (const auto& g : incoming_ghosts[r]) {
-      // If this ghost node was already added by another quad or incoming message, SKIP IT
-      if (!registeredGidx.insert(g.globalIdx).second) {
+    if (r == my_rank) continue;
+    for (atlas::gidx_t gid : ghost_indices[r]) {
+      // Skip if this ghost node was already added
+      if (!registeredGidx.insert(gid).second) {
         continue;
       }
-      rank_points.push_back(atlas::PointXY(g.lon, g.lat));
-      rank_lons.push_back(g.lon);
-      rank_lats.push_back(g.lat);
-      rank_tiles.push_back(g.tile);
-      rank_i.push_back(g.i);
-      rank_j.push_back(g.j);
+      size_t g_idx = static_cast<size_t>(gid - 1);
+
+      rank_points.push_back(global_pts[g_idx]);
+      rank_lons.push_back(global_pts[g_idx].x());
+      rank_lats.push_back(global_pts[g_idx].y());
+      rank_tiles.push_back(global_tile[g_idx]);
+      rank_i.push_back(global_i[g_idx]);
+      rank_j.push_back(global_j[g_idx]);
 
       ghosts.push_back(1); // 1 = Ghost node
-      globalIdx.push_back(g.globalIdx);
-      remoteIdx.push_back(g.remoteIdx);
-      partitions.push_back(g.ownerRank);
+      globalIdx.push_back(gid);
+      remoteIdx.push_back(static_cast<atlas::idx_t>(ownerLocalIdx[g_idx] + 1));
+      partitions.push_back(rank_owning[g_idx]);
     }
   }
-  
+
   size_t nghost = std::accumulate(ghosts.begin(), ghosts.end(), 0);
   std::vector<size_t> num_ghost_vec(nproc);
   comm_.allGather(nghost, num_ghost_vec.begin(), num_ghost_vec.end());
@@ -465,11 +387,7 @@ GeometryLandVector::GeometryLandVector(const eckit::Configuration &config,
   oops::Log::debug() << "rank " << my_rank << "num ghost cells " << nghost 
 	  << " min/max num ghosts " << min_ng << " / " << max_ng << std::endl;  
 
-  // 9. Build quads across local and halo nodes using rotated seam transformations
-  //    and great-circle edge length filtering
-  std::vector<std::array<atlas::gidx_t, 4>> quadNodes;
-  std::vector<atlas::gidx_t> quadGidx;
-
+  // Great-circle edge length filtering
   auto isValidEdge = [&](atlas::gidx_t gidxA, atlas::gidx_t gidxB) -> bool {
     // Convert 1-based globalIdx to 0-based C++ vector index
     const size_t idxA = static_cast<size_t>(gidxA - 1);
@@ -487,12 +405,14 @@ GeometryLandVector::GeometryLandVector(const eckit::Configuration &config,
     return (dx * dx + dy * dy + dz * dz) <= maxChordSq;
   };
 
+  // 7. Build quads across local and halo nodes 
+  std::vector<std::array<atlas::gidx_t, 4>> quadNodes;
   std::unordered_map<uint64_t, atlas::gidx_t> nodeLookup;  // local node table: (tile, i, j) -> 1-based globalIdx
   nodeLookup.reserve(globalIdx.size());
-
   for (size_t k = 0; k < globalIdx.size(); ++k) {
     nodeLookup[pack_tile_ij(rank_tiles[k], rank_i[k], rank_j[k])] = globalIdx[k];
   }
+
   for (size_t n = 0; n < ownedCount_; ++n) {
     int t = rank_tiles[n];
     int i = rank_i[n];
@@ -516,17 +436,18 @@ GeometryLandVector::GeometryLandVector(const eckit::Configuration &config,
     atlas::gidx_t id_NE = it_NE->second;
     atlas::gidx_t id_NW = it_NW->second;
 
-   if (!isValidEdge(id_SW, id_SE) ||
+    if (!isValidEdge(id_SW, id_SE) ||
         !isValidEdge(id_SE, id_NE) ||
         !isValidEdge(id_NE, id_NW) ||
         !isValidEdge(id_NW, id_SW)) {
-      continue;
+        continue;
     }
 
     quadNodes.push_back({id_SW, id_SE, id_NE, id_NW});
   }
 
-  // Compute globally unique 1-based quad indices across all MPI ranks
+  // 8. Compute globally unique 1-based quad indices across all MPI ranks
+  std::vector<atlas::gidx_t> quadGidx;
   const int localQuads = static_cast<int>(quadNodes.size());
   std::vector<int> quadsPerRank(nproc, 0);
   comm_.allGather(localQuads, quadsPerRank.begin(), quadsPerRank.end());
@@ -540,7 +461,7 @@ GeometryLandVector::GeometryLandVector(const eckit::Configuration &config,
     quadGidx[q] = quadOffset + q + 1;
   }  
 
-  // Check for uninitialized / invalid values
+  // 9. Check for uninitialized / invalid values
   const size_t total_nodes = rank_points.size();
   for (size_t k = 0; k < total_nodes; ++k) {
     ASSERT(globalIdx[k] > 0);
@@ -556,6 +477,7 @@ GeometryLandVector::GeometryLandVector(const eckit::Configuration &config,
   // 10. Build Atlas Mesh with quad cells 
   eckit::LocalConfiguration meshConf;
   meshConf.set("mpi_comm", comm.name());
+  // halo already accounted for
   meshConf.set("halo", 0);   // ?? doesn't seem to matter
 
   const atlas::mesh::MeshBuilder meshBuilder;
@@ -566,10 +488,8 @@ GeometryLandVector::GeometryLandVector(const eckit::Configuration &config,
       /*quad_nodes_global=*/quadNodes, /*quad_global_index=*/quadGidx,
       meshConf);
   
-  if (print_debug_info) {
-      oops::Log::info() << "GeometryLandVector: mesh_nodes_size: " << mesh_.nodes().size()
+  oops::Log::debug() << "GeometryLandVector: mesh_nodes_size: " << mesh_.nodes().size()
           << " mesh_cells_size: " << mesh_.cells().size() << std::endl;
-  }
 
   // 11. Global verification that at least one rank holds cells
   size_t local_cells = mesh_.cells().size();
@@ -583,6 +503,7 @@ GeometryLandVector::GeometryLandVector(const eckit::Configuration &config,
   // 12. Instantiate Atlas NodeColumns function space
   functionSpace_ = atlas::functionspace::NodeColumns(mesh_, atlas::util::Config("mpi_comm", comm.name()));  
 
+  // 13. Populate fields
   lonlat_ = functionSpace_.lonlat();
   ghost_ = functionSpace_.ghost();
   auto glb_idx = functionSpace_.global_index();
@@ -645,7 +566,7 @@ GeometryLandVector::GeometryLandVector(const eckit::Configuration &config,
     ASSERT(ghostView(j) == g_expected);
   }
   
-  // Add gmask and mask fields--(expect to use in BUMP, but not sure) 
+  // 14. Add gmask and mask fields--(expect to use in BUMP, but not sure) 
   atlas::Field gmaskField = functionSpace_.createField<int>(
       atlas::option::name("gmask") | atlas::option::levels(1));
   auto gmaskView = atlas::array::make_view<int, 2>(gmaskField);
@@ -660,7 +581,7 @@ GeometryLandVector::GeometryLandVector(const eckit::Configuration &config,
     maskView(j, 0) = (j < ownedCount_) ? 1 : 0;
   }
  
-  // do halo exchange
+  // 15. Do halo exchange
   atlas::functionspace::NodeColumns fsHalo(functionSpace_);
 
   fsHalo.haloExchange(elevationField_);
@@ -674,7 +595,7 @@ GeometryLandVector::GeometryLandVector(const eckit::Configuration &config,
   fsHalo.haloExchange(gmaskField);
   fsHalo.haloExchange(maskField);
 
-  // add fields to 
+  // 16. Add fields to fieldset
   fields_.add(lonlat_);
   fields_.add(global_index_);
   fields_.add(remote_index_);
@@ -691,7 +612,7 @@ GeometryLandVector::GeometryLandVector(const eckit::Configuration &config,
   functionSpace = functionSpace_;
   geomFields = fields_; 
 
-  // save mesh for inspection
+  // 17. Save mesh for inspection
   if (config.has("save_grid_gmsh_to")){
 
     std::string gFile = config.getString("save_grid_gmsh_to");
