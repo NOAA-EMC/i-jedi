@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <queue>
 #include <string>
-#include <unordered_set>
+#include <unordered_map>
 #include <vector>
 
 #include "atlas/array.h"
@@ -15,12 +15,34 @@
 
 namespace ijedi {
 
-void applyBoundaryConditions(atlas::FieldSet & x,
-                             const atlas::Field & mask3d,
-                             const FieldsMetadata & meta) {
-  const auto & longNames = meta.getLongNames();
-  const std::unordered_set<std::string> knownNames(longNames.begin(), longNames.end());
+namespace {
 
+// Boundary-condition treatment of the masked (land / below-bottom) cells of a variable:
+//   "extrapolate" - nearest-ocean flood fill (Neumann / zero-gradient)
+//   "zero"        - set masked cells to 0 (no-flux / no-slip)
+//   "none"        - leave the field untouched: every variable not listed here, e.g.
+//                   sea_water_cell_thickness (already massless at masked cells) and
+//                   sea_water_depth (geometry-provided coordinate)
+std::string boundaryCondition(const std::string & name) {
+  static const std::unordered_map<std::string, std::string> bcTypes = {
+    {"eastward_sea_water_velocity", "zero"},
+    {"northward_sea_water_velocity", "zero"},
+    {"sea_ice_area_fraction", "extrapolate"},
+    {"sea_ice_snow_thickness", "extrapolate"},
+    {"sea_ice_thickness", "extrapolate"},
+    {"sea_surface_height_above_geoid", "extrapolate"},
+    {"sea_water_potential_temperature", "extrapolate"},
+    {"sea_water_salinity", "extrapolate"},
+    {"surface_eastward_sea_water_velocity", "zero"},
+    {"surface_northward_sea_water_velocity", "zero"},
+  };
+  const auto it = bcTypes.find(name);
+  return it == bcTypes.end() ? "none" : it->second;
+}
+
+}  // namespace
+
+void applyBoundaryConditions(atlas::FieldSet & x, const atlas::Field & mask3d) {
   const auto fs   = atlas::functionspace::NodeColumns(mask3d.functionspace());
   const int npts  = static_cast<int>(mask3d.shape(0));
   const int nmask = static_cast<int>(mask3d.shape(1));
@@ -46,13 +68,7 @@ void applyBoundaryConditions(atlas::FieldSet & x,
 
   for (auto & field : x) {
     const std::string & fname = field.name();
-    if (!knownNames.count(fname)) {
-      oops::Log::warning() << "applyBoundaryConditions: '" << fname
-                           << "' not in metadata, skipping" << std::endl;
-      continue;
-    }
-
-    const std::string bcType = meta.getFieldMetadata(fname).getBcType();
+    const std::string bcType = boundaryCondition(fname);
 
     // "none": leave the field untouched (e.g. geometry-provided coordinates).
     if (bcType == "none") {

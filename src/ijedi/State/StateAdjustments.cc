@@ -62,11 +62,10 @@ class StateAdjustmentsParameters : public oops::Parameters {
 // -------------------------------------------------------------------------------------------------
 
 // Tracers that were incremented must not be negative
-void clipIncrementedTracers(const FieldsMetadata & fieldsMeta, atlas::FieldSet & state,
-                            const atlas::FieldSet & dx) {
+void clipIncrementedTracers(atlas::FieldSet & state, const atlas::FieldSet & dx) {
   for (const auto & dxField : dx) {
     const std::string name = dxField.name();
-    if (!state.has(name) || !fieldsMeta.getFieldMetadata(name).getIsTracer()) continue;
+    if (!state.has(name) || !isTracer(name)) continue;
     auto view = atlas::array::make_view<double, 2>(state.field(name));
     for (atlas::idx_t n = 0; n < view.shape(0); ++n) {
       for (atlas::idx_t k = 0; k < view.shape(1); ++k) view(n, k) = std::max(view(n, k), 0.0);
@@ -121,9 +120,9 @@ StateAdjustmentRules stateAdjustmentRules(const std::string & geometryType,
 // -------------------------------------------------------------------------------------------------
 
 void adjustStateAfterIncrement(const StateAdjustmentRules & rules,
-                               const FieldsMetadata & fieldsMeta, bool levelsAreTopDown,
-                               atlas::FieldSet & state, const atlas::FieldSet & dx) {
-  if (rules.clipIncrementedTracers) clipIncrementedTracers(fieldsMeta, state, dx);
+                               bool levelsAreTopDown, atlas::FieldSet & state,
+                               const atlas::FieldSet & dx) {
+  if (rules.clipIncrementedTracers) clipIncrementedTracers(state, dx);
   updateNearSurfaceFields(rules.nearSurfaceUpdates, levelsAreTopDown, state, dx);
 }
 
@@ -131,8 +130,8 @@ void adjustStateAfterIncrement(const StateAdjustmentRules & rules,
 
 void adjustStateAfterIncrement(const Geometry & geom, atlas::FieldSet & state,
                                const atlas::FieldSet & dx) {
-  adjustStateAfterIncrement(geom.adjustmentRules(), geom.getFieldMetadata(),
-                            geom.geometryData().levelsAreTopDown(), state, dx);
+  adjustStateAfterIncrement(geom.adjustmentRules(), geom.geometryData().levelsAreTopDown(), state,
+                            dx);
 }
 
 // -------------------------------------------------------------------------------------------------

@@ -32,6 +32,12 @@ namespace ijedi
     std::vector<double> verticalCoord(std::string &) const override;
     void addModelVaderIngredients(const atlas::FieldSet & geomFields,
                                   atlas::FieldSet & fset, int nlevels) const override;
+    // Ocean: single-level fields sit at the top of the column, and State fields are masked by
+    // the wet-point mask (Increments are not, as oops' linearized interpolation doesn't support
+    // masks yet)
+    mist::fmd::GridProperties gridProperties() const override {
+      return {mist::fmd::SurfaceAt::top(), mist::fmd::GridMask::onStates("mask2d")};
+    }
 
     // Accessors for MOM6-specific (structured) decomposition.
     // Used by ModelMOM6 for state injection — not exposed via GeometryBase.

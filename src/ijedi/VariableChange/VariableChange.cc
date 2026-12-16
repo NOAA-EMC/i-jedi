@@ -7,6 +7,7 @@
 
 #include "ijedi/VariableChange/VariableChange.h"
 
+#include "atlas/field.h"
 #include "eckit/config/Configuration.h"
 #include "ijedi/Geometry/Geometry.h"
 #include "ijedi/ModelData/ModelData.h"
@@ -27,19 +28,19 @@ VariableChange::VariableChange(const eckit::Configuration & varchangeConfig,
 void VariableChange::changeVar(State & xx, const oops::Variables & vars) const {
   oops::Log::trace() << "ijedi::VariableChange::changeVar starting" << std::endl;
 
-  // Several Vader recipes (e.g. SeaWaterTemperature_A) require geometry-sourced
-  // ingredient fields (latitude, longitude, sea_area_fraction) that are not
-  // state variables. Inject them transiently into the working FieldSet;
-  // mist::utils::VariableChange filters its output back down to the requested
-  // variables, so they do not persist in xx. Skip injection when no transform
-  // is needed (mist returns early in that case, which would otherwise leave the
-  // fields in the state).
+  // Several Vader recipes (e.g. SeaWaterTemperature_A) need geometry fields (latitude,
+  // longitude, sea_area_fraction) that are not state variables. Add them to the State through
+  // fromFieldSet, so that its variables and field metadata stay in sync; mist's changeVar keeps
+  // only the requested variables, which removes them again. Skip this when no change is needed:
+  // mist then returns early, which would leave them in the State.
   if (!(vars == xx.variables())) {
-    geom_.addVaderIngredients(xx.fieldSet());
+    atlas::FieldSet fset;
+    xx.toFieldSet(fset);
+    geom_.addVaderIngredients(fset);
+    xx.fromFieldSet(fset);
   }
 
   mist::VariableChange::changeVar(xx, vars);
-  xx.setAtlasFieldMetadata();
   oops::Log::trace() << "ijedi::VariableChange::changeVar done" << std::endl;
 }
 
