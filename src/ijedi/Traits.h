@@ -50,6 +50,7 @@ namespace ijedi
     typedef ufo::ObsLocalization<mist::GeometryIterator> ObsLocalization;
 
     static void registerModels() {}
+    static void registerLinearModels() {}
     static void registerNorms() {}
 
     // The field metadata table that mist::Run registers
@@ -81,6 +82,7 @@ namespace ijedi
     typedef ufo::ObsLocalization<mist::GeometryIterator> ObsLocalization;
 
     static void registerModels() {}
+    static void registerLinearModels() {}
     static void registerNorms() {}
   };
 
@@ -106,6 +108,7 @@ namespace ijedi
     typedef ufo::ObsLocalization<mist::GeometryIterator> ObsLocalization;
 
     static void registerModels() {}
+    static void registerLinearModels() {}
     static void registerNorms() {}
   };
 
