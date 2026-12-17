@@ -38,7 +38,7 @@
 #include "atlas/mesh.h"
 #include "atlas/mesh/MeshBuilder.h"
 #include "atlas/mesh/actions/BuildHalo.h"
-
+#include "atlas/mesh/Nodes.h"
 #include "atlas/meshgenerator.h"
 #include "atlas/mesh/actions/BuildParallelFields.h"
 
@@ -384,7 +384,7 @@ GeometryLandVector::GeometryLandVector(const eckit::Configuration &config,
   comm_.allGather(nghost, num_ghost_vec.begin(), num_ghost_vec.end());
   auto min_ng = *std::min_element(num_ghost_vec.begin(), num_ghost_vec.end());
   auto max_ng = *std::max_element(num_ghost_vec.begin(), num_ghost_vec.end());
-  oops::Log::debug() << "rank " << my_rank << "num ghost cells " << nghost 
+  oops::Log::debug() << "rank " << my_rank << " num ghost cells " << nghost 
 	  << " min/max num ghosts " << min_ng << " / " << max_ng << std::endl;  
 
   // Great-circle edge length filtering
@@ -477,8 +477,6 @@ GeometryLandVector::GeometryLandVector(const eckit::Configuration &config,
   // 10. Build Atlas Mesh with quad cells 
   eckit::LocalConfiguration meshConf;
   meshConf.set("mpi_comm", comm.name());
-  // halo already accounted for
-  meshConf.set("halo", 0);   // ?? doesn't seem to matter
 
   const atlas::mesh::MeshBuilder meshBuilder;
   mesh_ = meshBuilder(
@@ -487,7 +485,17 @@ GeometryLandVector::GeometryLandVector(const eckit::Configuration &config,
       /*triag_nodes_global=*/{}, /*triag_global_index=*/{},
       /*quad_nodes_global=*/quadNodes, /*quad_global_index=*/quadGidx,
       meshConf);
-  
+
+  // Set the GHOST topology flag on non-owned nodes
+  // (required for Atlas >= 0.46 so NodeColumns::gather skips duplicate global indices)
+  auto ghost_view = atlas::array::make_view<int, 1>(mesh_.nodes().ghost());
+  auto flags_view = atlas::array::make_view<int, 1>(mesh_.nodes().flags());
+  for (atlas::idx_t n = 0; n < mesh_.nodes().size(); ++n) {
+    if (ghost_view(n) > 0) {
+      atlas::mesh::Nodes::Topology::set(flags_view(n), atlas::mesh::Nodes::Topology::GHOST);
+    }
+  }
+
   oops::Log::debug() << "GeometryLandVector: mesh_nodes_size: " << mesh_.nodes().size()
           << " mesh_cells_size: " << mesh_.cells().size() << std::endl;
 

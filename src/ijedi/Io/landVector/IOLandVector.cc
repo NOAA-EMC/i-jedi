@@ -81,6 +81,7 @@ void IOLandVector::read(atlas::FieldSet &x, const eckit::LocalConfiguration &fil
   // Allocate fieldsSerial with global option
   atlas::FieldSet fieldsSerial;
   for (const auto & field : x) {
+    //fs.haloExchange(field);
     atlas::Field fSerial = fs.createField<double>(atlas::option::name(field.name())
         | atlas::option::levels(field.levels()) | atlas::option::global());
     fieldsSerial.add(fSerial);
@@ -96,8 +97,10 @@ void IOLandVector::read(atlas::FieldSet &x, const eckit::LocalConfiguration &fil
     // open file to read fields from  
     int fileId;
     nc_rc(nc_open(pathFile.c_str(), NC_NOWRITE, &fileId), "nc_open " + pathFile);
-  
-    // land vector var examples:
+
+    // land vector file has dimensions:
+    // time = 1, soil_levels=4, snow_levels=3, snso_levels=7, radiation_bands=2 
+    // land vector state/inc examples:
     //   temperature_2m(time, location) ;
     //   soil_moisture_vol(time, soil_levels, location) ;
     //   snow_level_ice(time, snow_levels, location) ;
@@ -111,6 +114,9 @@ void IOLandVector::read(atlas::FieldSet &x, const eckit::LocalConfiguration &fil
   			   &dimidloc), "nc_inq_dimid location");
     size_t dimSize;
     nc_rc(nc_inq_dimlen(fileId, dimidloc, &dimSize), "nc_inq_dimlen location");
+
+    //oops::Log::info() << classname() << " location dimSize " << dimSize 
+    //	    << " global_numLocs " << global_numLocs << std::endl;
       
     ASSERT(dimSize == global_numLocs);  
     
