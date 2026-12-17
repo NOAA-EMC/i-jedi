@@ -17,8 +17,7 @@
 namespace ijedi {
 
 ModelData::ModelData(const Geometry & geometry)
-    : mist::ModelData(geometry), cookbook_(vaderDefaultCookbook()),
-      recipeParameters_(vaderDefaultRecipeParameters()) {}
+    : mist::ModelData(geometry), cookbook_(vaderDefaultCookbook()) {}
 
 ModelData::ModelData(const Geometry & geometry, const eckit::Configuration & varchangeConfig)
     : ModelData(geometry) {
@@ -29,12 +28,10 @@ ModelData::ModelData(const Geometry & geometry, const eckit::Configuration & var
     for (const auto & key : custom.keys()) {
       cookbook_[key] = custom.getStringVector(key);
     }
-    // The default recipe parameters go with the default cookbook
-    recipeParameters_.clear();
   }
 
-  // Recipe parameters in vader's own form, as fv3-jedi reads them: each replaces the parameters
-  // of the recipe it names. mist rejects parameters for a recipe that is not in the cookbook.
+  // Recipe parameters in vader's own form, as fv3-jedi reads them. mist rejects parameters for a
+  // recipe that is not in the cookbook.
   if (varchangeConfig.has("vader")) {
     const eckit::LocalConfiguration vader = varchangeConfig.getSubConfiguration("vader");
     if (vader.has("recipe parameters")) {
