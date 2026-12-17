@@ -117,7 +117,7 @@ GeometryLandVector::GeometryLandVector(const eckit::Configuration &config,
   numLevels_ = config.getInt("nlevels", 1);
   double R_halo = config.getDouble("halo_radius", 125.0); //km
   numLevels = numLevels_;
-  levelsAreTopDown_ = config.getBool("levels_are_topdown", false);
+  levelsAreTopDown_ = config.getBool("levels_are_topdown", true);
   levelsAreTopDown = levelsAreTopDown_;
 
   bool print_debug_info = config.getBool("print_debug_info", false);
