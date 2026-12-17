@@ -4,6 +4,7 @@
 #include "ijedi/Applications/GeometryCache.h"
 #include "ijedi/Traits.h"
 
+#include "oops/runs/AddIncrement.h"
 #include "oops/runs/LocalEnsembleDA.h"
 #include "oops/runs/Run.h"
 #include "oops/runs/HofX3D.h"
@@ -48,6 +49,9 @@ int runApp(int argc, char **argv, const std::string appName)
   apps["convertstate"] = []() {
     return std::make_unique<oops::ConvertState<ijedi::Traits>>();
   };
+  apps["addincrement"] = []() {
+    return std::make_unique<oops::AddIncrement<ijedi::Traits>>();
+  };
   apps["errortoolbox"] = []() {
     return std::make_unique<saber::ErrorCovarianceToolbox<ijedi::Traits>>();
   };
@@ -80,7 +84,7 @@ int main(int argc, char **argv)
   // Check that the application is recognized
   // ----------------------------------------
   const std::set<std::string> validApps = {
-      "hofx3d", "var", "letkf", "errortoolbox", "convertstate", "geometry_cache"
+      "hofx3d", "var", "letkf", "errortoolbox", "convertstate", "addincrement", "geometry_cache"
   };
   ASSERT_MSG(validApps.find(appName) != validApps.end(), "Application not recognized: " + appName);
 
