@@ -30,8 +30,8 @@ ModelData::ModelData(const Geometry & geometry, const eckit::Configuration & var
     }
   }
 
-  // Recipe parameters in vader's own form, as fv3-jedi reads them. mist rejects parameters for a
-  // recipe that is not in the cookbook.
+  // Recipe parameters from the yaml `vader: recipe parameters` list. mist rejects parameters for
+  // a recipe that is not in the cookbook.
   if (varchangeConfig.has("vader")) {
     const eckit::LocalConfiguration vader = varchangeConfig.getSubConfiguration("vader");
     if (vader.has("recipe parameters")) {
