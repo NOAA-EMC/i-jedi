@@ -20,7 +20,6 @@ class Configuration;
 
 namespace ijedi {
 
-class FieldsMetadata;
 class Geometry;
 
 /// \brief A near-surface field that gets the increment of the lowest model level of another
@@ -35,7 +34,7 @@ struct NearSurfaceUpdate {
 ///        are hard-coded by geometry type in StateAdjustments.cc (see rulesFV3), and can be
 ///        replaced by a "state adjustments" section in the geometry configuration.
 struct StateAdjustmentRules {
-  /// Clip the incremented fields flagged as tracers in the field metadata at zero
+  /// Clip the incremented fields that are tracers (see isTracer) at zero
   bool clipIncrementedTracers = false;
   std::vector<NearSurfaceUpdate> nearSurfaceUpdates;
 };
@@ -50,8 +49,8 @@ StateAdjustmentRules stateAdjustmentRules(const std::string & geometryType,
 
 /// \brief Apply \p rules to \p state after the increment \p dx (on the same grid) was added.
 void adjustStateAfterIncrement(const StateAdjustmentRules & rules,
-                               const FieldsMetadata & fieldsMeta, bool levelsAreTopDown,
-                               atlas::FieldSet & state, const atlas::FieldSet & dx);
+                               bool levelsAreTopDown, atlas::FieldSet & state,
+                               const atlas::FieldSet & dx);
 
 /// \brief Apply the rules of \p geom.
 void adjustStateAfterIncrement(const Geometry & geom, atlas::FieldSet & state,
