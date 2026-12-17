@@ -93,8 +93,6 @@ namespace ijedi
 
     State &operator+=(const Increment &);
 
-    void setAtlasFieldMetadata();
-
    private:
     void analytic_init(const eckit::Configuration &);
 

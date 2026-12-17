@@ -36,7 +36,7 @@ namespace ijedi
 
   /// Io for CICE restarts on the MOM6 (tripolar) grid of the MOM6 geometry.
   ///
-  /// The per-category CICE fields (see FieldsMetadataMarine.h) are mapped to the restart
+  /// The per-category CICE fields (see FieldsMetadata.cc) are mapped to the restart
   /// variables without configuration: sea_ice_category<k>_<quantity> is category k of the CICE
   /// variable(s) of that quantity, and its levels are the ice or snow layers, each a separate
   /// CICE variable (e.g. level l of sea_ice_category<k>_enthalpy is qice<lll>(k, :, :)); the

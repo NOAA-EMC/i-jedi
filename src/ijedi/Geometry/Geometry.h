@@ -19,7 +19,7 @@
 
 #include "ijedi/Geometry/base/GeometryBase.h"
 
-#include "ijedi/FieldMetadata/FieldsMetadata.h"
+#include "ijedi/State/StateAdjustments.h"
 
 // Forward declarations
 namespace eckit
@@ -48,8 +48,12 @@ namespace ijedi
 
     int numLevels() const { return nLevels(); }
 
-    // Function to access field metadata
-    const FieldsMetadata &getFieldMetadata() const { return *fieldsMeta_; }
+    // Number of levels of each variable: 1 or the number of model levels, from the registered
+    // field metadata, except for the variables with another number of levels (see levelOverrides)
+    std::vector<size_t> variableSizes(const oops::Variables &) const override;
+
+    // State adjustments after adding an increment (see State/StateAdjustments.h)
+    const StateAdjustmentRules &adjustmentRules() const { return adjustmentRules_; }
 
     // Add ingredient fields required by some Vader recipes that are not state
     // variables. All sourcing is model-specific, via the per-model hook
@@ -66,9 +70,9 @@ namespace ijedi
 
     Geometry &operator=(const Geometry &);
     void print(std::ostream &) const;
-    std::shared_ptr<FieldsMetadata> fieldsMeta_;
     std::shared_ptr<GeometryBase> geometryImpl_;
     std::string type_;
+    StateAdjustmentRules adjustmentRules_;
   };
   // -----------------------------------------------------------------------------
 

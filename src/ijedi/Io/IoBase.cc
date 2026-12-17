@@ -1,9 +1,10 @@
 #include <string>
-#include <unordered_set>
 
 #include "ijedi/Geometry/Geometry.h"
 #include "ijedi/Io/IoBase.h"
 #include "ijedi/Io/utils/IndexedFieldNames.h"
+
+#include "mist/utils/FieldMetadata.h"
 
 #include "oops/util/abor1_cpp.h"
 #include "oops/util/Logger.h"
@@ -94,8 +95,7 @@ namespace ijedi
     }
 
     // Check the configs for long name correctness
-    const std::vector<std::string> fmdLongNames = geom.getFieldMetadata().getLongNames();
-    std::unordered_set<std::string> validNames(fmdLongNames.begin(), fmdLongNames.end());
+    const mist::fmd::Table &fieldMetadata = mist::registeredFieldMetadata();
 
     // Get the keys from the configs
     const std::vector<std::string> fieldIoNamesKeys = fieldIoNames_.keys();
@@ -107,21 +107,21 @@ namespace ijedi
       const std::string msg = "The \"field io names\" configuration contains \"" + key +
                               "\", which is not part of the field metadata.";
       if (isIndexedPattern(key)) {
-        // An indexed pattern (see IndexedFieldNames.h) must match some field of the metadata
-        bool matched = false;
-        int index = 0;
-        for (const std::string &name : fmdLongNames)
-          matched = matched || matchIndexedPattern(key, name, index);
-        ASSERT_MSG(matched, msg);
+        // An indexed pattern (see IndexedFieldNames.h) must match some field of the metadata.
+        // The metadata has the per-category fields of every category up to the maximum, so the
+        // pattern matches some field if it matches with index 1
+        std::string name = key;
+        name.replace(name.find("%k%"), 3, "1");
+        ASSERT_MSG(fieldMetadata.has(name), msg);
       } else {
-        ASSERT_MSG(validNames.find(key) != validNames.end(), msg);
+        ASSERT_MSG(fieldMetadata.has(key), msg);
       }
     }
     for (const std::string &key : fieldIoScalingKeys)
     {
       const std::string msg = "The \"field io scaling\" configuration contains \"" + key +
                               "\", which is not part of the field metadata.";
-      ASSERT_MSG(validNames.find(key) != validNames.end(), msg);
+      ASSERT_MSG(fieldMetadata.has(key), msg);
     }
 
     oops::Log::trace() << "IoBase::IoBase done" << std::endl;
