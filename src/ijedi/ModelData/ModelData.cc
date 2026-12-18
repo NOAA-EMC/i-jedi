@@ -29,9 +29,24 @@ ModelData::ModelData(const Geometry & geometry, const eckit::Configuration & var
       cookbook_[key] = custom.getStringVector(key);
     }
   }
+
+  // Recipe parameters from the yaml `vader: recipe parameters` list. mist rejects parameters for
+  // a recipe that is not in the cookbook.
+  if (varchangeConfig.has("vader")) {
+    const eckit::LocalConfiguration vader = varchangeConfig.getSubConfiguration("vader");
+    if (vader.has("recipe parameters")) {
+      for (const auto & params : vader.getSubConfigurations("recipe parameters")) {
+        recipeParameters_[params.getString("recipe name")] = params;
+      }
+    }
+  }
 }
 
 mist::VaderCookbook ModelData::vaderCookbook() const { return cookbook_; }
+
+mist::VaderRecipeParameters ModelData::vaderRecipeParameters() const {
+  return recipeParameters_;
+}
 
 mist::VaderConstants ModelData::vaderConstants() const {
   // i-jedi's (fv3-jedi) constants. The ozone molar mass is backed out of constoz, so that
