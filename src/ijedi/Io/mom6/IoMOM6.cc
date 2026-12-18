@@ -24,7 +24,7 @@
 #include "ijedi/Io/mom6/WriteMOM6Netcdf.h"
 #include "ijedi/Io/utils/GridIndex.h"
 #include "ijedi/Io/utils/IndexedFieldNames.h"
-#include "ijedi/Io/utils/UpdateNetcdf.h"
+#include "ijedi/Io/utils/Netcdf.h"
 
 namespace ijedi
 {
