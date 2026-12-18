@@ -362,4 +362,13 @@ namespace ijedi
 
   // -----------------------------------------------------------------------------------------------
 
+  void GeometryFV3::addModelVaderIngredients(const atlas::FieldSet &geomFields,
+                                             atlas::FieldSet &fset, int /*nlevels*/) const
+  {
+    // observable_domain_mask for the online domain check (0 everywhere, as in fv3-jedi)
+    addObservableDomainMask(geomFields, fset);
+  }
+
+  // -----------------------------------------------------------------------------------------------
+
 }  // namespace ijedi
