@@ -1,8 +1,11 @@
+#include <sstream>
 #include <string>
 
 #include "ijedi/Geometry/Geometry.h"
 #include "ijedi/Io/IoBase.h"
 #include "ijedi/Io/utils/IndexedFieldNames.h"
+
+#include "eckit/exception/Exceptions.h"
 
 #include "mist/utils/FieldMetadata.h"
 
@@ -137,8 +140,15 @@ namespace ijedi
 
   // -------------------------------------------------------------------------------------------------
 
-  void IoBase::writeBase(const atlas::FieldSet &x) const
+  void IoBase::writeBase(const atlas::FieldSet &x, bool increment) const
   {
+    // An Increment written in place into an existing file would mix increment and full values
+    if (increment && this->updatesFilesInPlace(x, fieldIoNames_)) {
+      std::ostringstream io;
+      this->print(io);
+      throw eckit::UserError(io.str() + ": this write updates an existing file in place, which "
+                             "is not supported for an Increment", Here());
+    }
     // Call write method from the child class
     this->write(x, fieldIoNames_, fieldIoScaling_);
   }

@@ -155,9 +155,15 @@ namespace ijedi
       lay.xDim.assign(nf, -1);
       std::string error;
       if (comm.rank() == 0) {
+        // A file that cannot be opened is skipped (on write, the ocean file may not exist yet),
+        // but named if a variable is then not found: e.g. an ice file that was not staged
+        std::string unopened;
         for (int i = 0; i < nf; ++i) {
           int ncid = -1;
-          if (nc_open(files[i].c_str(), NC_NOWRITE, &ncid) != NC_NOERR) continue;
+          if (nc_open(files[i].c_str(), NC_NOWRITE, &ncid) != NC_NOERR) {
+            unopened += (unopened.empty() ? "" : ", ") + files[i];
+            continue;
+          }
           int dimid = -1;
           size_t len = 0;
           if (nc_inq_dimid(ncid, indexDim.c_str(), &dimid) == NC_NOERR
@@ -178,7 +184,10 @@ namespace ijedi
         for (int v = 0; v < nv && error.empty(); ++v) {
           const int i = lay.fileOfVar[v];
           if (i < 0) {
-            if (requireAll) error = "no variable " + lay.vars[v] + " in the files";
+            if (requireAll) {
+              error = "no variable " + lay.vars[v] + " in the files";
+              if (!unopened.empty()) error += " (cannot open " + unopened + ")";
+            }
             continue;
           }
           if (lay.nIndex[i] < maxIndex[lay.vars[v]]) {
@@ -446,6 +455,12 @@ namespace ijedi
     }
 
     oops::Log::trace() << classname() << " write state done" << std::endl;
+  }
+  // -------------------------------------------------------------------------------------------------
+  bool IoMOM6::updatesFilesInPlace(const atlas::FieldSet &x,
+                                   const eckit::LocalConfiguration &fileionames) const
+  {
+    return !findIndexedFields(x, fileionames).empty();
   }
   // -------------------------------------------------------------------------------------------------
   void IoMOM6::print(std::ostream &os) const

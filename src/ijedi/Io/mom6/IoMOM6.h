@@ -83,6 +83,9 @@ namespace ijedi
 
    private:
     void print(std::ostream &) const override;
+    // Indexed fields (see IndexedFieldNames.h) are updated in place in the existing file
+    bool updatesFilesInPlace(const atlas::FieldSet &,
+                             const eckit::LocalConfiguration &) const override;
     // Divide the "thickness from volume" fields of x by sea_ice_area_fraction
     void divideVolumesByIceFraction(atlas::FieldSet &) const;
 

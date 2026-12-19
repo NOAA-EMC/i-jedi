@@ -29,7 +29,9 @@ namespace ijedi
     explicit IoBase(const Geometry &, const eckit::LocalConfiguration &);
     virtual ~IoBase() {}
     void readBase(atlas::FieldSet &) const;
-    void writeBase(const atlas::FieldSet &) const;
+    // Write x; increment is true when x is an Increment, whose fields an io must not write into
+    // an existing file that it updates in place (see updatesFilesInPlace)
+    void writeBase(const atlas::FieldSet &x, bool increment = false) const;
 
    private:
     // Child read/write methods
@@ -37,6 +39,12 @@ namespace ijedi
                       const eckit::LocalConfiguration &) const = 0;
     virtual void write(const atlas::FieldSet &, const eckit::LocalConfiguration &,
                        const eckit::LocalConfiguration &) const = 0;
+
+    // True if the write of x updates, in place, an existing (e.g. restart) file whose other
+    // variables, categories or points keep their values: right for a State, but an Increment
+    // would leave increment values next to full values. Default: the write makes new files
+    virtual bool updatesFilesInPlace(const atlas::FieldSet &,
+                                     const eckit::LocalConfiguration &) const { return false; }
 
     // Child print method
     virtual void print(std::ostream &) const = 0;
