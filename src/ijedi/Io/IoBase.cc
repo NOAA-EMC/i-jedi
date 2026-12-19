@@ -1,7 +1,11 @@
+#include <sstream>
 #include <string>
 
 #include "ijedi/Geometry/Geometry.h"
 #include "ijedi/Io/IoBase.h"
+#include "ijedi/Io/utils/IndexedFieldNames.h"
+
+#include "eckit/exception/Exceptions.h"
 
 #include "mist/utils/FieldMetadata.h"
 
@@ -105,7 +109,16 @@ namespace ijedi
     {
       const std::string msg = "The \"field io names\" configuration contains \"" + key +
                               "\", which is not part of the field metadata.";
-      ASSERT_MSG(fieldMetadata.has(key), msg);
+      if (isIndexedPattern(key)) {
+        // An indexed pattern (see IndexedFieldNames.h) must match some field of the metadata.
+        // The metadata has the per-category fields of every category up to the maximum, so the
+        // pattern matches some field if it matches with index 1
+        std::string name = key;
+        name.replace(name.find("%k%"), 3, "1");
+        ASSERT_MSG(fieldMetadata.has(name), msg);
+      } else {
+        ASSERT_MSG(fieldMetadata.has(key), msg);
+      }
     }
     for (const std::string &key : fieldIoScalingKeys)
     {
@@ -127,8 +140,15 @@ namespace ijedi
 
   // -------------------------------------------------------------------------------------------------
 
-  void IoBase::writeBase(const atlas::FieldSet &x) const
+  void IoBase::writeBase(const atlas::FieldSet &x, bool increment) const
   {
+    // An Increment written in place into an existing file would mix increment and full values
+    if (increment && this->updatesFilesInPlace(x, fieldIoNames_)) {
+      std::ostringstream io;
+      this->print(io);
+      throw eckit::UserError(io.str() + ": this write updates an existing file in place, which "
+                             "is not supported for an Increment", Here());
+    }
     // Call write method from the child class
     this->write(x, fieldIoNames_, fieldIoScaling_);
   }

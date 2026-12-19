@@ -1,0 +1,83 @@
+# MOM6 io with indexed "field io names" (IndexedFieldNames.h): one State with the per-category
+# sea-ice fields of a CICE restart (ice_file) and ocean fields of a MOM6 restart (ocn_file).
+# %k% is the category (index dimension ncat), %lll% the ice or snow layer. Read, then write (the
+# ocean into a new file, the ice in place into a copy of the restart staged by
+# ijedi_stage_cice_indexed_restart) and read back; tools/check_cice_io.py checks the restart.
+# As in tier1_unit_state-cice.yaml, only category 2 (and the area of category 5) is held.
+geometry:
+  geometry_type: mom6
+  ocean_hgrid: data_generated/mom6/ocean_hgrid.nc
+  ocean_topog: data_generated/mom6/ocean_topog.nc
+  vertical geometry from: data_generated/mom6/MOM.res.nc
+  has northern fold: true
+  coarsen factor: 1
+  fringe width: 2
+  sea ice categories: 5
+  sea ice layers: 7
+  snow layers: 1
+  MOM_input:
+    NIGLOBAL: 72
+    NJGLOBAL: 35
+    NZ: 25
+    LAYOUT: [3, 2]
+    MINIMUM_DEPTH: 0.5
+state test:
+  skip allreduce test: true
+  statefile:
+    date: 2021-01-01T00:00:00Z
+    state variables: &cice_vars
+    - sea_ice_category2_area_fraction
+    - sea_ice_category5_area_fraction
+    - sea_ice_category2_volume
+    - sea_ice_snow_category2_volume
+    - sea_ice_category2_surface_temperature
+    - sea_ice_category2_pond_area_fraction
+    - sea_ice_category2_pond_depth
+    - sea_ice_category2_pond_lid_thickness
+    - sea_ice_category2_enthalpy
+    - sea_ice_category2_ice_salinity
+    - sea_ice_snow_category2_enthalpy
+    - sea_water_potential_temperature
+    - sea_water_salinity
+    io:
+      filetype: mom6
+      datapath: data_generated/mom6
+      ocn_file: MOM.res.nc
+      ice_file: cice6_restart.nc
+      index dimension: ncat
+      field io names: &io_names
+        sea_water_potential_temperature: Temp
+        sea_water_salinity: Salt
+        sea_ice_category%k%_area_fraction: aicen
+        sea_ice_category%k%_volume: vicen
+        sea_ice_snow_category%k%_volume: vsnon
+        sea_ice_category%k%_surface_temperature: Tsfcn
+        sea_ice_category%k%_pond_area_fraction: apnd
+        sea_ice_category%k%_pond_depth: hpnd
+        sea_ice_category%k%_pond_lid_thickness: ipnd
+        sea_ice_category%k%_enthalpy: qice%lll%
+        sea_ice_category%k%_ice_salinity: sice%lll%
+        sea_ice_snow_category%k%_enthalpy: qsno%lll%
+  write then read test:
+    state write:
+      io:
+        filetype: mom6
+        datapath: data_generated/mom6
+        ocn_file: mom6_indexed_write_test.nc
+        ice_file: cice6_restart_indexed_write_test.nc
+        index dimension: ncat
+        field io names: *io_names
+    state read:
+      date: 2021-01-01T00:00:00Z
+      state variables: *cice_vars
+      io:
+        filetype: mom6
+        datapath: data_generated/mom6
+        ocn_file: mom6_indexed_write_test.nc
+        ice_file: cice6_restart_indexed_write_test.nc
+        index dimension: ncat
+        field io names: *io_names
+  date: 2021-01-01T00:00:00Z
+  norm file: 2.21752522860957222e+10
+  tolerance: 1.0e-05
+  test variable change constructor: false

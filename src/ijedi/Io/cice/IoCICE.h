@@ -62,6 +62,9 @@ namespace ijedi
 
    private:
     void print(std::ostream &) const override;
+    // The restart is always updated in place
+    bool updatesFilesInPlace(const atlas::FieldSet &,
+                             const eckit::LocalConfiguration &) const override { return true; }
 
     const Geometry & geom_;
     std::string filepath_;

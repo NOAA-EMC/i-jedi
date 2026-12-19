@@ -103,7 +103,7 @@ namespace ijedi {
 
     // Call write method of child
     // --------------------------
-    io->writeBase(this->fieldSet());
+    io->writeBase(this->fieldSet(), true);
 
     oops::Log::trace() << "ijedi::Increment::write done" << std::endl;
   }

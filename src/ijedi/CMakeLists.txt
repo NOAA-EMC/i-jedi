@@ -68,6 +68,8 @@ list(APPEND ijedi_src_files
   Io/unstructured/IoUnstructured.h
   Io/utils/GridIndex.cc
   Io/utils/GridIndex.h
+  Io/utils/IndexedFieldNames.cc
+  Io/utils/IndexedFieldNames.h
   Io/utils/Netcdf.cc
   Io/utils/Netcdf.h
   Io/ww3/IoWW3.cc
