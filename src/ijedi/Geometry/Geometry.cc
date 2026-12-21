@@ -13,6 +13,7 @@
 #include "ijedi/FieldMetadata/FieldsMetadata.h"
 #include "ijedi/Geometry/Geometry.h"
 #include "ijedi/Geometry/base/GeometryBase.h"
+#include "ijedi/Utilities/Constants.h"
 #include "mist/utils/FieldMetadata.h"
 #include "mist/utils/Geometry.h"
 #include "mist/utils/IterationUnit.h"
