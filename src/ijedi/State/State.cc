@@ -7,6 +7,7 @@
 #include <memory>
 #include <string>
 #include <unordered_set>
+#include <utility>
 
 #include "atlas/field.h"
 #include "eckit/config/Configuration.h"
@@ -153,9 +154,21 @@ namespace ijedi {
 
   // -----------------------------------------------------------------------------------------------
 
+  namespace {
+    State::PostIncrementHook & postIncrementHook() {
+      static State::PostIncrementHook hook;
+      return hook;
+    }
+  }  // namespace
+
+  void State::setPostIncrementHook(PostIncrementHook hook) {
+    postIncrementHook() = std::move(hook);
+  }
+
   State &State::operator+=(const Increment &dx)
   {
     addIncrementFields(dx);
+    if (postIncrementHook()) postIncrementHook()(*this);
     return *this;
   }
 

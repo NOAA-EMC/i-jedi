@@ -10,6 +10,7 @@
 
 #include "ijedi/Geometry/Geometry.h"
 #include "ijedi/Geometry/base/GeometryBase.h"
+#include "ijedi/State/SeaIceRepair.h"
 #include "mist/utils/Geometry.h"
 #include "mist/utils/IterationUnit.h"
 
@@ -41,6 +42,16 @@ namespace ijedi
     // Construct the fields metadata object using numLevels and the model data (e.g. the sea-ice
     // dimensions) from the geometry implementation
     fieldsMeta_ = std::make_shared<FieldsMetadata>(numberLevels_, modelData_);
+
+    // Optional repair of the per-category sea ice after each State += Increment (e.g. the
+    // analysis written as a CICE restart): registered as the State's post-increment hook
+    if (geomConf.has("sea ice repair")) {
+      SeaIceRepairParameters repairParams;
+      repairParams.validateAndDeserialize(geomConf.getSubConfiguration("sea ice repair"));
+      registerSeaIceRepair(repairParams, modelData_.getInt("sea ice categories", 5),
+                           modelData_.getInt("sea ice layers", 7),
+                           modelData_.getInt("snow layers", 1), comm);
+    }
 
     // Set up levels information for each variable using the fields metadata
     levelsPerVariable_ = fieldsMeta_->levelsPerVariable();

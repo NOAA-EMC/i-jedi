@@ -22,6 +22,7 @@
 #include "ijedi/Geometry/mom6/GeometryMOM6.h"
 #include "ijedi/Io/utils/UpdateNetcdf.h"
 #include "ijedi/Io/mom6/FillMaskedCells.h"
+#include "ijedi/Io/mom6/WriteMOM6Netcdf.h"
 #include "ijedi/Io/mom6/ReadMOM6Netcdf.h"
 
 namespace ijedi
@@ -202,6 +203,8 @@ namespace ijedi
   {
     oops::Log::trace() << classname() << " constructor starting" << std::endl;
     filepath_ = params.datapath.value() + "/" + params.restart_file.value();
+    if (params.ocn_file.value())
+      ocnFilepath_ = params.datapath.value() + "/" + *params.ocn_file.value();
     oops::Log::trace() << classname() << " constructor done" << std::endl;
   }
 
@@ -236,8 +239,13 @@ namespace ijedi
 
     // Other fields: one variable each
     if (layout.otherFields.size() > 0) {
-      readMOM6NetcdfBlocks({filepath_}, layout.otherFields, layout.otherNames,
-                           layout.otherScalings, mom6Geom, {"ncat"});
+      if (ocnFilepath_.empty()) {
+        readMOM6NetcdfBlocks({filepath_}, layout.otherFields, layout.otherNames,
+                             layout.otherScalings, mom6Geom, {"ncat"});
+      } else {
+        readMOM6NetcdfBlocks({ocnFilepath_}, layout.otherFields, layout.otherNames,
+                             layout.otherScalings, mom6Geom);
+      }
     }
 
     // Boundary conditions of masked cells, as for the MOM6 io (the per-category CICE restart
@@ -282,10 +290,18 @@ namespace ijedi
       }
     }
 
-    // Other fields: one variable each
-    for (int i = 0; i < layout.otherFields.size(); ++i) {
-      out.add(layout.otherFields.field(i));
-      outNames.push_back(layout.otherNames[i]);
+    // Other fields: one variable each, in the restart, or written to the ocean file as by the
+    // mom6 io
+    if (!ocnFilepath_.empty()) {
+      if (layout.otherFields.size() > 0) {
+        writeMOM6NetcdfBlocks(ocnFilepath_, layout.otherFields, layout.otherNames,
+                              geom_.modelData().getInt("nz"), mom6Geom);
+      }
+    } else {
+      for (int i = 0; i < layout.otherFields.size(); ++i) {
+        out.add(layout.otherFields.field(i));
+        outNames.push_back(layout.otherNames[i]);
+      }
     }
 
     // In-place update of the restart: horizontal position (nj, ni), levels on the category
@@ -302,6 +318,7 @@ namespace ijedi
   void IoCICE::print(std::ostream &os) const
   {
     os << classname() << " Io for CICE restarts on the MOM6 grid: " << filepath_;
+    if (!ocnFilepath_.empty()) os << ", ocean file " << ocnFilepath_;
   }
   // -------------------------------------------------------------------------------------------------
 }  // namespace ijedi

@@ -38,6 +38,8 @@ list(APPEND ijedi_src_files
   FieldMetadata/FieldsMetadataMarine.h
 
   # State
+  State/SeaIceRepair.cc
+  State/SeaIceRepair.h
   State/State.cc
   State/State.h
 

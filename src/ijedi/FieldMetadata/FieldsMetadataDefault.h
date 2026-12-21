@@ -1457,6 +1457,26 @@ namespace ijedi
     md.vtype = "magnitude";
     addFieldMetadata(fieldsmetadata, nlev, md);
 
+    // Displacement of the sea ice (eastward and northward components at the cell centres), the
+    // control variable of a displacement analysis
+    md.longName = "sea_ice_eastward_displacement";
+    md.units = "m";
+    md.kind = "double";
+    md.tracer = "false";
+    md.levels = "1";
+    md.vtype = "magnitude";
+    md.bctype = "zero";
+    addFieldMetadata(fieldsmetadata, nlev, md);
+
+    md.longName = "sea_ice_northward_displacement";
+    md.units = "m";
+    md.kind = "double";
+    md.tracer = "false";
+    md.levels = "1";
+    md.vtype = "magnitude";
+    md.bctype = "zero";
+    addFieldMetadata(fieldsmetadata, nlev, md);
+
     md.longName = "sea_ice_snow_thickness";
     md.units = "meters";
     md.kind = "double";

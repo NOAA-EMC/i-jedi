@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <ostream>
 #include <string>
 
@@ -92,6 +93,13 @@ namespace ijedi
     void write(const eckit::Configuration &) const;
 
     State &operator+=(const Increment &);
+
+    /// Called by operator+= after the increment is added, when set (an empty function clears
+    /// it). A model registers one to make the State it adds an increment to a physical one,
+    /// e.g. the ice model's repair of the outer-loop first guess (oops adds the increment of
+    /// each outer loop with State += Increment). Not set: operator+= is the plain sum.
+    using PostIncrementHook = std::function<void(State &)>;
+    static void setPostIncrementHook(PostIncrementHook);
 
     void setAtlasFieldMetadata();
 

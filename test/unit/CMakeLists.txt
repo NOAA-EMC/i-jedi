@@ -8,3 +8,8 @@ ecbuild_add_test( TARGET  ijedi_unit_update_netcdf
                   SOURCES UpdateNetcdf.cc
                   MPI     4
                   LIBS    ijedi eckit atlas NetCDF::NetCDF_C )
+
+# Sea-ice repair of the per-category CICE state (State/SeaIceRepair)
+ecbuild_add_test( TARGET  ijedi_unit_seaice_repair
+                  SOURCES SeaIceRepair.cc
+                  LIBS    ijedi eckit atlas )

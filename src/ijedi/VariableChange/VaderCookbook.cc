@@ -65,6 +65,11 @@ static std::map<std::string, std::vector<std::string>> cookbook() {
       // surface currents: from the top level of u, v
       {"surface_eastward_sea_water_velocity",     {"SurfaceEastwardSeaWaterVelocity_A"}},
       {"surface_northward_sea_water_velocity",    {"SurfaceNorthwardSeaWaterVelocity_A"}},
+      // sea ice aggregates: from the categories (CICE aice, vice/aice, vsno/aice); ncat is
+      // the model data "sea ice categories"
+      {"sea_ice_area_fraction",                   {"SeaIceAreaFraction_A"}},
+      {"sea_ice_thickness",                       {"SeaIceThickness_A"}},
+      {"sea_ice_snow_thickness",                  {"SeaIceSnowThickness_A"}},
       // t_insitu: NL from thetao (sea_water_potential_temperature), salinity, depth, lat/lon
       //           (SeaWaterTemperature_A); TL/AD via linearized TEOS-10 Jacobian
       //           (SeaWaterTemperature_B). Both are needed so the variable change
