@@ -31,6 +31,8 @@ namespace fv3regional
                 atlas::FieldSet &, bool &, int &);
     void print(std::ostream &) const override;
     std::vector<double> verticalCoord(std::string &) const override;
+    void addModelVaderIngredients(const atlas::FieldSet &, atlas::FieldSet &,
+                                  int) const override;
 
     // Decomposition of the regional restart I/O, set up by its first read or write and kept for
     // the lifetime of the geometry, so that its MPI setup is not repeated for every state

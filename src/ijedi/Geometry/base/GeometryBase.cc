@@ -16,6 +16,7 @@
 #include "ijedi/Geometry/gsibec/GeometryGsibec.h"
 #include "ijedi/Geometry/mpas/GeometryMPAS.h"
 #include "ijedi/Geometry/mom6/GeometryMOM6.h"
+#include "ijedi/Geometry/ww3/GeometryWW3.h"
 
 namespace ijedi
 {
@@ -62,6 +63,11 @@ namespace ijedi
     {
       return std::make_shared<GeometryMOM6>(geomConf, comm, geomVars, functionSpace, fieldSet,
                                             levelsAreTopDown, numLevels);
+    }
+    if (type == "ww3")
+    {
+      return std::make_shared<GeometryWW3>(geomConf, comm, geomVars, functionSpace, fieldSet,
+                                           levelsAreTopDown, numLevels);
     }
     if (type == "atlas")
     {
@@ -118,6 +124,21 @@ namespace ijedi
       }
     }
     fset.add(dst);
+  }
+
+  void GeometryBase::addObservableDomainMask(const atlas::FieldSet &geomFields,
+                                             atlas::FieldSet &fset)
+  {
+    const std::string name = "observable_domain_mask";
+    if (fset.has(name)) return;
+    if (geomFields.has(name)) {
+      addBroadcastIngredient(geomFields, name, name, 1, fset);
+      return;
+    }
+    atlas::Field mask = fset.field(0).functionspace().createField<double>(
+        atlas::option::name(name) | atlas::option::levels(1));
+    atlas::array::make_view<double, 2>(mask).assign(0.0);
+    fset.add(mask);
   }
 
 }  // namespace ijedi
