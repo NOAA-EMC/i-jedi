@@ -13,6 +13,7 @@
 #include "ijedi/FieldMetadata/FieldsMetadata.h"
 #include "ijedi/Geometry/Geometry.h"
 #include "ijedi/Geometry/base/GeometryBase.h"
+#include "ijedi/Utilities/Constants.h"
 #include "mist/utils/FieldMetadata.h"
 #include "mist/utils/Geometry.h"
 #include "mist/utils/IterationUnit.h"
@@ -32,6 +33,8 @@ namespace ijedi
     // Variables that are neither on one level nor on the model levels (the model data has the
     // sea-ice dimensions, if any). See variableSizes for the others.
     levelsPerVariable_ = levelOverrides(nLevels(), modelData_);
+
+    modelData_.set("radians_to_degrees", getConstant("radians_to_degrees"));
 
     // Reference pressure column used by vertical localization, now chosen by "vertical
     // coordinate source". The default prefers one published by the model geometry (which can

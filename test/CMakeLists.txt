@@ -329,6 +329,21 @@ ecbuild_add_test( TARGET  ijedi_convertstate_fv3-restart_to_fv3-restart-regional
                   ARGS    convertstate ${CMAKE_CURRENT_SOURCE_DIR}/testinput/tier1_integration_convertstate-fv3-restart_to_fv3-restart-regional-inplace.yaml
                   TEST_DEPENDS ijedi_convertstate_fv3-restart_to_fv3-restart-regional)
 
+ecbuild_add_test( TARGET  ijedi_convertstate_fv3-restart_vader
+                  MPI     1
+                  OMP     1
+                  COMMAND $<TARGET_FILE:ijedi.x>
+                  ARGS    convertstate ${CMAKE_CURRENT_SOURCE_DIR}/testinput/tier1_integration_convertstate-fv3-restart_vader.yaml
+                  TEST_DEPENDS ijedi_setup_fv3_testdata)
+
+# Add increment tests
+ecbuild_add_test( TARGET  ijedi_addincrement_fv3-restart_vader
+                  MPI     1
+                  OMP     1
+                  COMMAND $<TARGET_FILE:ijedi.x>
+                  ARGS    addincrement ${CMAKE_CURRENT_SOURCE_DIR}/testinput/tier1_integration_addincrement-fv3-restart_vader.yaml
+                  TEST_DEPENDS ijedi_convertstate_fv3-restart_vader)
+
 # WW3: geometry, io and MOM6 <-> WW3 interpolation
 foreach(NP 1 4)
   ecbuild_add_test( TARGET  ijedi_geometry_ww3_np${NP}
