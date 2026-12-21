@@ -6,7 +6,6 @@
 #include <limits>
 #include <memory>
 #include <string>
-#include <unordered_set>
 
 #include "atlas/field.h"
 #include "eckit/config/Configuration.h"
@@ -46,7 +45,6 @@ namespace ijedi {
       throw eckit::BadParameter("ijedi::State: config must have 'io' or 'analytic init'",
                                 Here());
     }
-    setAtlasFieldMetadata();
   }
 
   // -----------------------------------------------------------------------------------------------
@@ -54,23 +52,17 @@ namespace ijedi {
   State::State(const Geometry &geom, const oops::Variables &vars, const util::DateTime &time,
                bool initToZero)
       : mist::State(geom, vars, time, initToZero), geom_(geom),
-        customVaderCookbook_(vaderDefaultCookbook()) {
-    setAtlasFieldMetadata();
-  }
+        customVaderCookbook_(vaderDefaultCookbook()) {}
 
   // -----------------------------------------------------------------------------------------------
 
   State::State(const Geometry &geom, const State &other)
-      : mist::State(geom, other), geom_(geom), customVaderCookbook_(other.customVaderCookbook_) {
-    setAtlasFieldMetadata();
-  }
+      : mist::State(geom, other), geom_(geom), customVaderCookbook_(other.customVaderCookbook_) {}
 
   // -----------------------------------------------------------------------------------------------
 
   State::State(const State &other) : mist::State(other), geom_(other.geom_),
-                                     customVaderCookbook_(other.customVaderCookbook_) {
-    setAtlasFieldMetadata();
-  }
+                                     customVaderCookbook_(other.customVaderCookbook_) {}
 
   // -----------------------------------------------------------------------------------------------
 
@@ -207,7 +199,6 @@ namespace ijedi {
       atlas::FieldSet result;
       for (const auto & var : stateVars) result.add(fields[var.name()]);
       this->fromFieldSet(result);
-      this->setAtlasFieldMetadata();
 
       ASSERT(this->variables() == stateVars);
     }
@@ -222,25 +213,6 @@ namespace ijedi {
     oops::Log::trace() << "ijedi::State::analytic_init starting" << std::endl;
     // TODO(someone): implement analytic init
     oops::Log::trace() << "ijedi::State::analytic_init done" << std::endl;
-  }
-
-  void State::setAtlasFieldMetadata() {
-    // Geometry-derived fields that describe the land/sea boundary itself are interpolated
-    // across it, as in soca (masked: false), so that observations near or over land see them
-    static const std::unordered_set<std::string> unmasked = {"sea_area_fraction",
-                                                             "distance_from_coast"};
-    for (auto & field : this->fieldSet()) {
-      field.metadata().set("interp_type", "default");
-      // A temporary hack for interpolation masks for MOM6.
-      // This should be replaced by using a proper mask field for different fields
-      // (probably coming from FieldsMetaData)
-      if (geom_.fields().has("mask2d") && unmasked.count(field.name()) == 0) {
-        field.metadata().set("mask", "mask2d");
-        // MOM6 2D fields (e.g. SSH) live at the ocean surface: BUMP needs to
-        // know which 3D level they pair with (as SOCA sets).
-        field.metadata().set("nearest 3d level", "top");
-      }
-    }
   }
 
   void State::print(std::ostream &os) const

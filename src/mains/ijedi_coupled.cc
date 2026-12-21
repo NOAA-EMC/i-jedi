@@ -6,6 +6,7 @@
 #include "oops/coupled/GetValuesCoupled.h"
 #include "oops/coupled/TraitCoupled.h"
 
+#include "mist/base/Run.h"
 #include "oops/runs/Run.h"
 #include "oops/runs/HofX3D.h"
 
@@ -16,8 +17,10 @@
 
 int runApp(int argc, char **argv, const std::string appName)
 {
-  // Create the Run object
-  oops::Run run(argc, argv);
+  // Create the Run object; it also registers the i-jedi field metadata with mist. Both components
+  // are i-jedi, so they share one table: the atmosphere/ocean differences (mask, surface) come
+  // from each Geometry's grid properties.
+  mist::Run<ijedi::Traits> run(argc, argv);
 
   // Test application pointer
   std::unique_ptr<oops::Application> app;

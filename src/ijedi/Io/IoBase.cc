@@ -1,8 +1,9 @@
 #include <string>
-#include <unordered_set>
 
 #include "ijedi/Geometry/Geometry.h"
 #include "ijedi/Io/IoBase.h"
+
+#include "mist/utils/FieldMetadata.h"
 
 #include "oops/util/abor1_cpp.h"
 #include "oops/util/Logger.h"
@@ -93,8 +94,7 @@ namespace ijedi
     }
 
     // Check the configs for long name correctness
-    const std::vector<std::string> fmdLongNames = geom.getFieldMetadata().getLongNames();
-    std::unordered_set<std::string> validNames(fmdLongNames.begin(), fmdLongNames.end());
+    const mist::fmd::Table &fieldMetadata = mist::registeredFieldMetadata();
 
     // Get the keys from the configs
     const std::vector<std::string> fieldIoNamesKeys = fieldIoNames_.keys();
@@ -105,13 +105,13 @@ namespace ijedi
     {
       const std::string msg = "The \"field io names\" configuration contains \"" + key +
                               "\", which is not part of the field metadata.";
-      ASSERT_MSG(validNames.find(key) != validNames.end(), msg);
+      ASSERT_MSG(fieldMetadata.has(key), msg);
     }
     for (const std::string &key : fieldIoScalingKeys)
     {
       const std::string msg = "The \"field io scaling\" configuration contains \"" + key +
                               "\", which is not part of the field metadata.";
-      ASSERT_MSG(validNames.find(key) != validNames.end(), msg);
+      ASSERT_MSG(fieldMetadata.has(key), msg);
     }
 
     oops::Log::trace() << "IoBase::IoBase done" << std::endl;
