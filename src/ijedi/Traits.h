@@ -12,7 +12,6 @@
 #include "ijedi/State/State.h"
 #include "ijedi/VariableChange/VariableChange.h"
 
-#include "mist/base/ErrorCovariance.h"
 #include "mist/base/ModelAuxControl.h"
 #include "mist/base/ModelAuxCovariance.h"
 #include "mist/base/ModelAuxIncrement.h"
@@ -31,7 +30,6 @@ namespace ijedi
   struct Traits
   {
     static std::string name() { return "ijedi"; }
-    static std::string nameCovar() { return "ijediError"; }
 
     typedef ijedi::Geometry                  Geometry;
     typedef mist::GeometryIterator           GeometryIterator;
@@ -42,7 +40,6 @@ namespace ijedi
     typedef ijedi::LinearVariableChange      LinearVariableChange;
     typedef ijedi::Model                     Model;
     typedef ijedi::LinearModel               LinearModel;
-    typedef mist::ErrorCovariance            Covariance;
     typedef mist::ModelAuxControl            ModelAuxControl;
     typedef mist::ModelAuxIncrement          ModelAuxIncrement;
     typedef mist::ModelAuxCovariance         ModelAuxCovariance;
@@ -51,6 +48,7 @@ namespace ijedi
 
     static void registerModels() {}
     static void registerLinearModels() {}
+    static void registerCovariances() {}
     static void registerNorms() {}
 
     // The field metadata table that mist::Run registers
@@ -63,7 +61,6 @@ namespace ijedi
     // and ocean models. This name is used in yamls for coupled applications, and
     // "atmosphere" and "ocean" are chosen solely for user-friendliness
     static std::string name() { return "atmosphere"; }
-    static std::string nameCovar() { return "ijediError"; }
 
     typedef ijedi::Geometry                  Geometry;
     typedef mist::GeometryIterator           GeometryIterator;
@@ -74,7 +71,6 @@ namespace ijedi
     typedef ijedi::LinearVariableChange      LinearVariableChange;
     typedef ijedi::Model                     Model;
     typedef ijedi::LinearModel               LinearModel;
-    typedef mist::ErrorCovariance            Covariance;
     typedef mist::ModelAuxControl            ModelAuxControl;
     typedef mist::ModelAuxIncrement          ModelAuxIncrement;
     typedef mist::ModelAuxCovariance         ModelAuxCovariance;
@@ -83,13 +79,13 @@ namespace ijedi
 
     static void registerModels() {}
     static void registerLinearModels() {}
+    static void registerCovariances() {}
     static void registerNorms() {}
   };
 
   struct TraitsOcn
   {
     static std::string name() { return "ocean"; }
-    static std::string nameCovar() { return "ijediError"; }
 
     typedef ijedi::Geometry                  Geometry;
     typedef mist::GeometryIterator           GeometryIterator;
@@ -100,7 +96,6 @@ namespace ijedi
     typedef ijedi::LinearVariableChange      LinearVariableChange;
     typedef ijedi::Model                     Model;
     typedef ijedi::LinearModel               LinearModel;
-    typedef mist::ErrorCovariance            Covariance;
     typedef mist::ModelAuxControl            ModelAuxControl;
     typedef mist::ModelAuxIncrement          ModelAuxIncrement;
     typedef mist::ModelAuxCovariance         ModelAuxCovariance;
@@ -109,6 +104,7 @@ namespace ijedi
 
     static void registerModels() {}
     static void registerLinearModels() {}
+    static void registerCovariances() {}
     static void registerNorms() {}
   };
 
