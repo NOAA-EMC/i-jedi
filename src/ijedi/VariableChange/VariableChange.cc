@@ -28,8 +28,8 @@ VariableChange::VariableChange(const eckit::Configuration & varchangeConfig,
 void VariableChange::changeVar(State & xx, const oops::Variables & vars) const {
   oops::Log::trace() << "ijedi::VariableChange::changeVar starting" << std::endl;
 
-  // Several Vader recipes (e.g. SeaWaterTemperature_A) need geometry fields (latitude,
-  // longitude, sea_area_fraction) that are not state variables. Add them to the State through
+  // Several Vader recipes (e.g. SeaWaterTemperature_A) need geometry fields (e.g.
+  // sea_water_depth) that are not state variables. Add them to the State through
   // fromFieldSet, so that its variables and field metadata stay in sync; mist's changeVar keeps
   // only the requested variables, which removes them again. Skip this when no change is needed:
   // mist then returns early, which would leave them in the State.
