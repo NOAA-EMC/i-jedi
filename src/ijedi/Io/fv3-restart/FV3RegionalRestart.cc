@@ -2,7 +2,6 @@
 
 #include <mpi.h>
 #include <netcdf.h>
-#include <netcdf_meta.h>
 #include <netcdf_par.h>
 #include <sys/stat.h>
 
@@ -478,12 +477,18 @@ void writeRestart(const Geometry &geom, const IoFV3RestartParameters &params,
                                                         : checksum(slabD.data(), slabD.size());
       MPI_Allreduce(MPI_IN_PLACE, sums.data(), sums.size(), MPI_UINT64_T, MPI_SUM, writeComm);
 
+      // Save the current alignment to restore later, using HDF5's default (1, 1) if never set
+      int prevThreshold = 0, prevAlignment = 0;
+      if (nc_get_alignment(&prevThreshold, &prevAlignment) != NC_NOERR || prevAlignment < 1)
+      {
+        prevThreshold = 1;
+        prevAlignment = 1;
+      }
+
       if (!intoExisting)
       {
-#if NC_VERSION_MAJOR > 4 || (NC_VERSION_MAJOR == 4 && NC_VERSION_MINOR >= 9)
         // Align the chunks to the Lustre stripe size
         nc_set_alignment(0, params.lustre_stripe_size.value());
-#endif
         // Stripe the file over a share of 32 OSTs proportional to its levels
         const int totalLevels = std::accumulate(nlevs.begin(), nlevs.end(), 0);
         const int fileLevels = std::accumulate(nlevs.begin() + vbegin, nlevs.begin() + vend, 0);
@@ -559,6 +564,8 @@ void writeRestart(const Geometry &geom, const IoFV3RestartParameters &params,
           ncCheck(comm, nc_close(ncid), "nc_close", "-", path);
         }
       }
+      // Restore the previous alignment (the setting is global and would pad later files)
+      nc_set_alignment(prevThreshold, prevAlignment);
       MPI_Comm_free(&writeComm);
     }
   }

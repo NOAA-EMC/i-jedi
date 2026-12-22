@@ -17,7 +17,7 @@ include(GNUInstallDirs)
 # ###############################################################################
 # Dependencies
 # ###############################################################################
-find_package(NetCDF REQUIRED COMPONENTS C CXX Fortran)
+find_package(NetCDF 4.9.0 REQUIRED COMPONENTS C CXX Fortran)
 
 # find_package( gsl-lite REQUIRED HINTS $ENV{gsl_list_DIR})
 find_package(eckit 1.24.4 REQUIRED)
