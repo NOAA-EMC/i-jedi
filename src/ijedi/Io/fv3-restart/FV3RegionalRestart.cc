@@ -477,6 +477,14 @@ void writeRestart(const Geometry &geom, const IoFV3RestartParameters &params,
                                                         : checksum(slabD.data(), slabD.size());
       MPI_Allreduce(MPI_IN_PLACE, sums.data(), sums.size(), MPI_UINT64_T, MPI_SUM, writeComm);
 
+      // Save the current alignment to restore later, using HDF5's default (1, 1) if never set
+      int prevThreshold = 0, prevAlignment = 0;
+      if (nc_get_alignment(&prevThreshold, &prevAlignment) != NC_NOERR || prevAlignment < 1)
+      {
+        prevThreshold = 1;
+        prevAlignment = 1;
+      }
+
       if (!intoExisting)
       {
         // Align the chunks to the Lustre stripe size
@@ -556,8 +564,8 @@ void writeRestart(const Geometry &geom, const IoFV3RestartParameters &params,
           ncCheck(comm, nc_close(ncid), "nc_close", "-", path);
         }
       }
-      // Restore the default alignment (the setting is global and would pad later files)
-      nc_set_alignment(1, 1);
+      // Restore the previous alignment (the setting is global and would pad later files)
+      nc_set_alignment(prevThreshold, prevAlignment);
       MPI_Comm_free(&writeComm);
     }
   }
