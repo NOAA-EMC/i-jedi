@@ -1552,10 +1552,6 @@ std::vector<double> GeometryMOM6::verticalCoord(std::string &) const
 void GeometryMOM6::addModelVaderIngredients(const atlas::FieldSet & geomFields,
                                             atlas::FieldSet & fset, int /*nlevels*/) const
 {
-  // Ingredients for the SeaWaterTemperature_A recipe: latitude/longitude, from the
-  // fieldset's own function space.
-  addLonLatIngredients(fset);
-
   // Single-level geometry fields that the marine observation filters request as
   // GeoVaLs (as soca's Model2GeoVaLs provides them). Only those requested are kept.
   // sea_area_fraction is single-level, as in soca: the SeaWaterTemperature_B
