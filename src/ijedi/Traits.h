@@ -12,16 +12,13 @@
 #include "ijedi/State/State.h"
 #include "ijedi/VariableChange/VariableChange.h"
 
-#include "mist/base/ErrorCovariance.h"
 #include "mist/base/ModelAuxControl.h"
 #include "mist/base/ModelAuxCovariance.h"
 #include "mist/base/ModelAuxIncrement.h"
 #include "mist/base/ModelData.h"
 #include "mist/utils/FieldMetadata.h"
 
-#include "oops/base/ModelSpaceCovarianceBase.h"
 #include "oops/generic/UnstructuredInterpolator.h"
-#include "oops/interface/ErrorCovariance.h"
 
 namespace ufo {
 template<typename ITERATOR> class ObsLocalization;
@@ -51,11 +48,7 @@ namespace ijedi
 
     static void registerModels() {}
     static void registerLinearModels() {}
-    static void registerCovariances()
-    {
-      static oops::CovarMaker<Traits, oops::ErrorCovariance<Traits, mist::ErrorCovariance>>
-          makerCovar_("ijediError");
-    }
+    static void registerCovariances() {}
     static void registerNorms() {}
 
     // The field metadata table that mist::Run registers
@@ -86,11 +79,7 @@ namespace ijedi
 
     static void registerModels() {}
     static void registerLinearModels() {}
-    static void registerCovariances()
-    {
-      static oops::CovarMaker<TraitsAtm, oops::ErrorCovariance<TraitsAtm, mist::ErrorCovariance>>
-          makerCovar_("ijediError");
-    }
+    static void registerCovariances() {}
     static void registerNorms() {}
   };
 
@@ -115,11 +104,7 @@ namespace ijedi
 
     static void registerModels() {}
     static void registerLinearModels() {}
-    static void registerCovariances()
-    {
-      static oops::CovarMaker<TraitsOcn, oops::ErrorCovariance<TraitsOcn, mist::ErrorCovariance>>
-          makerCovar_("ijediError");
-    }
+    static void registerCovariances() {}
     static void registerNorms() {}
   };
 
