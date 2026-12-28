@@ -68,12 +68,6 @@ namespace ijedi
     static void addObservableDomainMask(const atlas::FieldSet & geomFields,
                                         atlas::FieldSet & fset);
 
-    /// \brief Add single-level "longitude"/"latitude" ingredient fields to
-    ///        \p fset, sourced from its own function space, so any model can
-    ///        opt in regardless of how its geometry names coordinate fields.
-    ///        Fields already present are kept.
-    static void addLonLatIngredients(atlas::FieldSet & fset);
-
     /// \brief Add geometry field \p geomName to \p fset under \p ingredientName,
     ///        broadcasting the single-level source across \p nlevels (Vader
     ///        recipes index ingredient fields per level). No-op if the ingredient

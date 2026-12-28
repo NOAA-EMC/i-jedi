@@ -65,7 +65,7 @@ static std::map<std::string, std::vector<std::string>> cookbook() {
       // surface currents: from the top level of u, v
       {"surface_eastward_sea_water_velocity",     {"SurfaceEastwardSeaWaterVelocity_A"}},
       {"surface_northward_sea_water_velocity",    {"SurfaceNorthwardSeaWaterVelocity_A"}},
-      // t_insitu: NL from thetao (sea_water_potential_temperature), salinity, depth, lat/lon
+      // t_insitu: NL from thetao (sea_water_potential_temperature), salinity, depth
       //           (SeaWaterTemperature_A); TL/AD via linearized TEOS-10 Jacobian
       //           (SeaWaterTemperature_B). Both are needed so the variable change
       //           works in the variational inner loop as well as the NL observer.

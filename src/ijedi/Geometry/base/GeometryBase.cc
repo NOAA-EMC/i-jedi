@@ -84,27 +84,6 @@ namespace ijedi
                           Here());
   }
 
-  void GeometryBase::addLonLatIngredients(atlas::FieldSet &fset)
-  {
-    // Source from the fieldset's own function space, so this works regardless
-    // of how the model geometry names its coordinate fields.
-    const atlas::FunctionSpace &fs = fset.field(0).functionspace();
-    const auto lonlat = atlas::array::make_view<double, 2>(fs.lonlat());
-    atlas::Field lonF = fs.createField<double>(
-        atlas::option::name("longitude") | atlas::option::levels(1));
-    atlas::Field latF = fs.createField<double>(
-        atlas::option::name("latitude") | atlas::option::levels(1));
-    auto lonView = atlas::array::make_view<double, 2>(lonF);
-    auto latView = atlas::array::make_view<double, 2>(latF);
-    for (atlas::idx_t n = 0; n < lonF.shape(0); ++n)
-    {
-      lonView(n, 0) = lonlat(n, 0);
-      latView(n, 0) = lonlat(n, 1);
-    }
-    if (!fset.has("longitude")) fset.add(lonF);
-    if (!fset.has("latitude")) fset.add(latF);
-  }
-
   void GeometryBase::addBroadcastIngredient(const atlas::FieldSet &geomFields,
                                             const std::string &geomName,
                                             const std::string &ingredientName,
