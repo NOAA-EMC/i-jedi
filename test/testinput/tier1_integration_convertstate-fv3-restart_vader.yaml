@@ -1,0 +1,58 @@
+input geometry: &geometry
+  geometry_type: fv3
+  fms initialization:
+    namelist filename: data/fv3/input_c12_1tile.nml
+    field table filename: data/fv3/field_table
+  namelist filename: data/fv3/input_c12_1tile.nml
+  npx: 13
+  npy: 13
+  npz: 127
+  ntiles: 1
+  akbk: gfs_127
+
+output geometry: *geometry
+
+variable change:
+  output variables:
+  - air_temperature
+  - air_pressure_at_surface
+  - virtual_temperature
+  - water_vapor_mixing_ratio_wrt_dry_air
+  - mole_fraction_of_ozone_in_air
+
+states:
+- input:
+    date: 2020-12-15T00:00:00Z
+    state variables:
+    - air_temperature
+    - air_pressure_thickness
+    - water_vapor_mixing_ratio_wrt_moist_air
+    - ozone_mass_mixing_ratio
+    io:
+      filetype: fv3 restart
+      datapath: data_generated/fv3/
+      filename_core: fv_core.res.tile1.nc
+      filename_trcr: fv_tracer.res.tile1.nc
+      filename_sfcd: sfc_data.res.tile1.nc
+      filename_sfcw: fv_srf_wnd.res.tile1.nc
+      filename_cplr: coupler.res
+      field io names:
+        air_temperature: T
+        air_pressure_thickness: DELP
+        water_vapor_mixing_ratio_wrt_moist_air: sphum
+        ozone_mass_mixing_ratio: o3mr
+  output:
+    io:
+      filetype: fv3 history
+      datapath: data_generated/fv3/
+      atm_file: convertstate_vader_atm.nc
+      sfc_file: convertstate_vader_sfc.nc
+      field io names:
+        air_temperature: tmp
+        air_pressure_at_surface: ps
+        virtual_temperature: tv
+        water_vapor_mixing_ratio_wrt_dry_air: water_vapor_mixing_ratio_wrt_dry_air
+        mole_fraction_of_ozone_in_air: o3ppmv
+
+test:
+  reference filename: testref/convertstate-fv3-restart-vader.test
