@@ -18,6 +18,8 @@
 #include "mist/utils/Geometry.h"
 #include "oops/base/Variables.h"
 #include "oops/util/DateTime.h"
+#include "oops/util/FieldSetHelpers.h"
+#include "oops/util/FieldSetOperations.h"
 #include "oops/util/Logger.h"
 #include "oops/util/for_each.h"
 #include "vader/vader.h"
@@ -156,20 +158,6 @@ namespace ijedi {
 
   State &State::operator+=(const Increment &dx)
   {
-    addIncrementFields(dx);
-
-    // Model-specific adjustments, with the increment on this state's grid
-    if (mist::isGridUidEqual(geometryData().functionSpace(), dx.geometryData().functionSpace()))
-    {
-      adjustStateAfterIncrement(geom_, fieldSet(), dx.fieldSet());
-    } else {
-      const Increment dxHere(geom_, dx);
-      adjustStateAfterIncrement(geom_, fieldSet(), dxHere.fieldSet());
-    }
-
-    // Ensure pressure variables are consistent across the final state
-    // ---------------------------------------------------------------
-
     // Prepare Vader cookbook and variables change
     eckit::LocalConfiguration vaderConfig, cookbookConfig;
     for (const auto & entry : customVaderCookbook_) {
@@ -183,21 +171,51 @@ namespace ijedi {
     // to reproduce the full state with a variable change
     const oops::Variables stateVars = this->variables();
     const auto requiredVars = requiredVariables(vader, stateVars, dx.variables());
+    oops::Variables derivedVars = stateVars;
+    derivedVars -= requiredVars;
 
-    // Change variables if necessary
-    if ( requiredVars != stateVars ) {
-      // Remove fields not required to reproduce full state with variable change
-      atlas::FieldSet fields;
+    // Derive the remaining variables from the current values of the required variables
+    const auto deriveFields = [&]() {
+      atlas::FieldSet fields, derived;
       for (const auto & var : requiredVars) fields.add(this->fieldSet()[var.name()]);
-
-      // Variable change
-      oops::Variables outputVars = stateVars;
-      outputVars -= requiredVars;
+      oops::Variables outputVars = derivedVars;
       vader.changeVar(fields, outputVars);
+      for (const auto & var : derivedVars) derived.add(fields[var.name()]);
+      return derived;
+    };
+
+    // Save the derived variables of the background, as read and as derived
+    atlas::FieldSet background, derivedBefore;
+    if (derivedVars.size() > 0) {
+      for (const auto & var : derivedVars) background.add(this->fieldSet()[var.name()]);
+      background = util::copyFieldSet(background);
+      derivedBefore = deriveFields();
+    }
+
+    addIncrementFields(dx);
+
+    // Model-specific adjustments, with the increment on this state's grid
+    if (mist::isGridUidEqual(geometryData().functionSpace(), dx.geometryData().functionSpace()))
+    {
+      adjustStateAfterIncrement(geom_, fieldSet(), dx.fieldSet());
+    } else {
+      const Increment dxHere(geom_, dx);
+      adjustStateAfterIncrement(geom_, fieldSet(), dxHere.fieldSet());
+    }
+
+    // Ensure derived variables are consistent with the increment
+    // ----------------------------------------------------------
+    if (derivedVars.size() > 0) {
+      // Add only the change in the derived variables, to keep the background values
+      atlas::FieldSet derived = deriveFields();
+      util::subtractFieldSets(derived, derivedBefore);
+      util::addFieldSets(derived, background);
 
       // Update state with new fields
       atlas::FieldSet result;
-      for (const auto & var : stateVars) result.add(fields[var.name()]);
+      for (const auto & var : stateVars) {
+        result.add(derivedVars.has(var) ? derived[var.name()] : this->fieldSet()[var.name()]);
+      }
       this->fromFieldSet(result);
 
       ASSERT(this->variables() == stateVars);
