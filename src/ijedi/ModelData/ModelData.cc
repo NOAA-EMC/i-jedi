@@ -17,7 +17,9 @@
 namespace ijedi {
 
 ModelData::ModelData(const Geometry & geometry)
-    : mist::ModelData(geometry), cookbook_(vaderDefaultCookbook()) {}
+    : mist::ModelData(geometry),
+      cookbook_(vaderDefaultCookbook()),
+      recipeParameters_(vaderDefaultRecipeParameters()) {}
 
 ModelData::ModelData(const Geometry & geometry, const eckit::Configuration & varchangeConfig)
     : ModelData(geometry) {
@@ -25,6 +27,7 @@ ModelData::ModelData(const Geometry & geometry, const eckit::Configuration & var
     const eckit::LocalConfiguration custom =
         varchangeConfig.getSubConfiguration("vader custom cookbook");
     cookbook_.clear();
+    recipeParameters_.clear();
     for (const auto & key : custom.keys()) {
       cookbook_[key] = custom.getStringVector(key);
     }

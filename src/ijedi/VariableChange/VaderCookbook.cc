@@ -11,6 +11,8 @@
 #include <string>
 #include <vector>
 
+#include "eckit/config/LocalConfiguration.h"
+
 namespace detail {
 static std::map<std::string, std::vector<std::string>> cookbook() {
   return {
@@ -33,8 +35,8 @@ static std::map<std::string, std::vector<std::string>> cookbook() {
       {"relative_humidity",            {"RelativeHumidity_A"}},
       // r: from q
       {"water_vapor_mixing_ratio_wrt_dry_air", {"WaterVaporMixingRatioWrtDryAir_C"}},
-      // es: from t
-      {"svp",                                  {"SaturationVaporPressure_A"}},
+      // es: from t (algorithm set in vaderDefaultRecipeParameters)
+      {"svp",                                  {"SaturationVaporPressure_B"}},
       // qsat: from t, and es
       {"saturation_water_vapor_mixing_ratio_wrt_moist_air", {"SaturationSpecificHumidity_A"}},
       // phi_e from phi tv ln(p) and ln(pe)
@@ -80,6 +82,13 @@ namespace ijedi {
 
 std::map<std::string, std::vector<std::string>> vaderDefaultCookbook() {
   return detail::cookbook();
+}
+
+std::map<std::string, eckit::LocalConfiguration> vaderDefaultRecipeParameters() {
+  return {
+      {"SaturationVaporPressure_B",
+       eckit::LocalConfiguration().set("algorithm", "met office table")},
+  };
 }
 
 }  // namespace ijedi
