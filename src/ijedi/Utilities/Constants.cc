@@ -29,6 +29,7 @@ namespace ijedi
       {"pi", M_PI},
       {"tice", 273.16},
       {"constoz", 603447.6},
+      {"co2", 4.07e-4},
       {"ps", 101300.0},
       {"grav", grav},
       {"airmw", airmw},
