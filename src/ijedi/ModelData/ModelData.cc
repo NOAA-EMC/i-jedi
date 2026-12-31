@@ -57,4 +57,16 @@ mist::VaderConstants ModelData::vaderConstants() const {
                               getConstant("cpdry"), 1.e5, molarMassDryAir, molarMassOzone);
 }
 
+eckit::LocalConfiguration ModelData::modelData() const {
+  // Add the rest of i-jedi's constants, since recipes also read some that VaderConstants does not
+  // cover. The values from VaderConstants are kept.
+  eckit::LocalConfiguration result = mist::ModelData::modelData();
+  for (const auto & name : getAllConstantsNames()) {
+    if (!result.has(name)) {
+      result.set(name, getConstant(name));
+    }
+  }
+  return result;
+}
+
 }  // namespace ijedi

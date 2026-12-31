@@ -74,6 +74,8 @@ list(APPEND ijedi_src_files
   Io/ww3/IoWW3.h
 
   # Variable change
+  VariableChange/ConstantFields.cc
+  VariableChange/ConstantFields.h
   VariableChange/SeaSurfaceSalinity.h
   VariableChange/SeaSurfaceSalinity_A.cc
   VariableChange/SeaSurfaceTemperature.h

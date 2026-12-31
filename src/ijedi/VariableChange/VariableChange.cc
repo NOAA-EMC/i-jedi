@@ -12,6 +12,7 @@
 #include "ijedi/Geometry/Geometry.h"
 #include "ijedi/ModelData/ModelData.h"
 #include "ijedi/State/State.h"
+#include "ijedi/VariableChange/ConstantFields.h"
 #include "oops/base/Variables.h"
 #include "oops/util/Logger.h"
 
@@ -36,7 +37,12 @@ void VariableChange::changeVar(State & xx, const oops::Variables & vars) const {
   if (!(vars == xx.variables())) {
     atlas::FieldSet fset;
     xx.toFieldSet(fset);
+    // Some recipes read the valid time from the field metadata
+    for (auto & field : fset) {
+      field.metadata().set("datetime", xx.validTime().toString());
+    }
     geom_.addVaderIngredients(fset);
+    addConstantFields(vars, geom_.nLevels(), fset);
     xx.fromFieldSet(fset);
   }
 

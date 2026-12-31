@@ -13,6 +13,7 @@
 
 namespace eckit {
 class Configuration;
+class LocalConfiguration;
 }  // namespace eckit
 
 namespace ijedi {
@@ -31,6 +32,7 @@ class ModelData : public mist::ModelData {
   mist::VaderCookbook vaderCookbook() const override;
   mist::VaderRecipeParameters vaderRecipeParameters() const override;
   mist::VaderConstants vaderConstants() const override;
+  eckit::LocalConfiguration modelData() const override;
 
  private:
   mist::VaderCookbook cookbook_;
